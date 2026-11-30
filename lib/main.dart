@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'backend/rovix_backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,12 +59,49 @@ class _RovixHomeState extends State<RovixHome> {
   String search = '';
   final Set<int> cart = {};
   final Set<int> favourites = {};
+  List<Product> _activeProducts = products;
+  bool _usingDemoProducts = true;
   final categories = const ['الكل', 'أحذية', 'ملابس كاجوال', 'ملابس رسمية', 'جاكيتات', 'إكسسوارات'];
   String money(int value) => value.toString() + ' د.ع';
 
   @override
+  void initState() {
+    super.initState();
+    _loadProductsFromSupabase();
+  }
+
+  Future<void> _loadProductsFromSupabase() async {
+    try {
+      final rows = await RovixBackend.instance.getProducts();
+      if (rows.isEmpty) return;
+      final loaded = rows.map((row) {
+        final categoryData = row['categories'];
+        final categoryName = categoryData is Map
+            ? (categoryData['name'] ?? 'عام').toString()
+            : 'عام';
+        final price = (row['price'] as num?)?.round() ?? 0;
+        return Product(
+          (row['name'] ?? '').toString(),
+          categoryName,
+          price,
+          price,
+          (row['image_url'] ?? '').toString(),
+          'جديد',
+        );
+      }).toList();
+      if (!mounted) return;
+      setState(() {
+        _activeProducts = loaded;
+        _usingDemoProducts = false;
+      });
+    } catch (error) {
+      debugPrint('ROVIX products could not be loaded: $error');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final items = products.asMap().entries.where((e) {
+    final items = _activeProducts.asMap().entries.where((e) {
       final p = e.value;
       return (category == 'الكل' || p.category == category) &&
         (tab != 2 || favourites.contains(e.key)) &&
@@ -214,13 +252,13 @@ class _RovixHomeState extends State<RovixHome> {
   ]);
 
   Widget _cart() {
-    final total = cart.fold<int>(0, (sum, id) => sum + products[id].price);
+    final total = cart.fold<int>(0, (sum, id) => sum + _activeProducts[id].price);
     return ListView(padding: const EdgeInsets.all(16), children: [
       const Text('سلة المشتريات', style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold)),
       if (cart.isEmpty) const Padding(padding: EdgeInsets.all(35), child: Center(child: Text('سلتك فارغة حالياً'))),
       ...cart.map((id) => Card(color: panel, child: ListTile(
         leading: const Icon(Icons.shopping_bag, color: gold),
-        title: Text(products[id].name), subtitle: Text(money(products[id].price)),
+        title: Text(_activeProducts[id].name), subtitle: Text(money(_activeProducts[id].price)),
         trailing: IconButton(icon: const Icon(Icons.delete_outline, color: gold), onPressed: () => setState(() => cart.remove(id))),
       ))),
       const Divider(color: gold),
