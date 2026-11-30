@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend/rovix_backend.dart';
+import 'auth_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -271,19 +272,51 @@ class _RovixHomeState extends State<RovixHome> {
     ]);
   }
 
-  Widget _account() => ListView(padding: const EdgeInsets.all(18), children: [
-    const SizedBox(height: 18),
-    const CircleAvatar(radius: 43, backgroundColor: panel, child: Icon(Icons.person, color: gold, size: 48)),
-    const SizedBox(height: 12),
-    const Center(child: Text('حسابي', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold))),
-    const SizedBox(height: 22),
-    _tile(Icons.receipt_long, 'طلباتي', () => _message('سيتم تفعيل الطلبات لاحقاً.')),
-    _tile(Icons.favorite_border, 'المفضلة', () => setState(() => tab = 2)),
-    _tile(Icons.location_on_outlined, 'العناوين', () => _message('سيتم تفعيل العناوين لاحقاً.')),
-    _tile(Icons.storefront_outlined, 'لوحة التاجر', () => setState(() => tab = 4)),
-    _tile(Icons.settings_outlined, 'الإعدادات', () => _message('الإعدادات قيد التطوير.')),
-    _tile(Icons.help_outline, 'المساعدة والدعم', () => _message('سيتم تفعيل الدعم لاحقاً.')),
-  ]);
+  Widget _account() {
+    final user = RovixBackend.instance.currentUser;
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      const SizedBox(height: 18),
+      const CircleAvatar(radius: 43, backgroundColor: panel, child: Icon(Icons.person, color: gold, size: 48)),
+      const SizedBox(height: 12),
+      const Center(child: Text('حسابي', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold))),
+      const SizedBox(height: 8),
+      Center(child: Text(user?.email ?? 'زائر ROVIX', style: const TextStyle(color: Colors.white70))),
+      const SizedBox(height: 22),
+      if (user == null)
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+          onPressed: () async {
+            final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RovixAuthScreen()));
+            if (result == true && mounted) {
+              setState(() {});
+              _loadProductsFromSupabase();
+            }
+          },
+          icon: const Icon(Icons.login),
+          label: const Text('تسجيل الدخول / إنشاء حساب'),
+        )
+      else
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold)),
+          onPressed: () async {
+            await RovixBackend.instance.signOut();
+            if (mounted) setState(() {});
+          },
+          icon: const Icon(Icons.logout),
+          label: const Text('تسجيل الخروج'),
+        ),
+      _tile(Icons.receipt_long, 'طلباتي', () => _message('سيتم تفعيل الطلبات بعد استكمال نظام الطلبات.')),
+      _tile(Icons.favorite_border, 'المفضلة', () => setState(() => tab = 2)),
+      _tile(Icons.location_on_outlined, 'العناوين', () => _message('سيتم تفعيل العناوين لاحقاً.')),
+      _tile(Icons.storefront_outlined, 'لوحة التاجر', () => setState(() => tab = 4)),
+      _tile(Icons.settings_outlined, 'الإعدادات', () => _message('الإعدادات قيد التطوير.')),
+      _tile(Icons.help_outline, 'المساعدة والدعم', () => _message('سيتم تفعيل الدعم لاحقاً.')),
+      const Padding(
+        padding: EdgeInsets.only(top: 12),
+        child: Text('التسجيل متاح بالبريد الإلكتروني حالياً. الدفع الإلكتروني ورسائل SMS قيد التطوير.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11)),
+      ),
+    ]);
+  }
 
   Widget _seller() => ListView(padding: const EdgeInsets.all(18), children: [
     const Text('لوحة التاجر', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold)),
