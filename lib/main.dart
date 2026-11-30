@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() => runApp(const RovixApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: 'https://ifsaoiyaxbkhkrpwcpqn.supabase.co',
+    publishableKey: 'sb_publishable_Qn2QPDiDD210v3JJLlQAcw_OXmqttpS',
+  );
+  runApp(const RovixApp());
+}
 
 const black = Color(0xFF080808);
 const panel = Color(0xFF191919);
