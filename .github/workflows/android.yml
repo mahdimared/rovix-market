@@ -23,6 +23,23 @@ jobs:
       - name: Ensure Android internet permission
         run: |
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+      - name: Set ROVIX launcher icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/rovix_icon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="512dp" android:height="512dp"
+              android:viewportWidth="512" android:viewportHeight="512">
+              <path android:fillColor="#080808" android:pathData="M64,0 L448,0 Q512,0 512,64 L512,448 Q512,512 448,512 L64,512 Q0,512 0,448 L0,64 Q0,0 64,0 Z"/>
+              <path android:fillColor="#D9B66B" android:pathData="M174,150 L174,125 Q174,68 230,68 Q286,68 286,125 L286,150 L264,150 L264,125 Q264,90 230,90 Q196,90 196,125 L196,150 Z"/>
+              <path android:fillColor="#D9B66B" android:pathData="M104,151 L408,151 L408,388 L104,388 Z"/>
+              <path android:fillColor="#17130B" android:pathData="M126,174 L386,174 L386,366 L126,366 Z"/>
+              <path android:fillColor="#D9B66B" android:pathData="M174,214 L315,214 Q365,214 365,263 Q365,300 328,312 L375,350 L321,350 L264,301 L219,350 L165,350 L245,263 L174,263 Z M264,263 L310,263 Q328,263 328,247 Q328,234 310,234 L264,234 Z"/>
+              <path android:fillColor="#D9B66B" android:pathData="M345,330 L415,330 L415,345 L345,345 Z M345,354 L415,354 L415,369 L345,369 Z"/>
+              <path android:strokeColor="#D9B66B" android:strokeWidth="9" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M78,432 Q256,475 434,432"/>
+          </vector>
+          EOF
+          sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@drawable/rovix_icon"#' android/app/src/main/AndroidManifest.xml
       - name: Install packages
         run: flutter pub get
       - name: Build release APK
