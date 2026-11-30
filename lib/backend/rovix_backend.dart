@@ -1,0 +1,128 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Data access for the ROVIX marketplace.
+class RovixBackend {
+  RovixBackend._();
+
+  static final RovixBackend instance = RovixBackend._();
+
+  SupabaseClient get client => Supabase.instance.client;
+  User? get currentUser => client.auth.currentUser;
+
+  Future<AuthResponse> register({
+    required String email,
+    required String password,
+    required String fullName,
+    required String phone,
+    required String role,
+    String? storeName,
+  }) async {
+    if (role != 'customer' && role != 'seller') {
+      throw ArgumentError('نوع الحساب غير صالح');
+    }
+    if (role == 'seller' && (storeName == null || storeName.trim().isEmpty)) {
+      throw ArgumentError('اسم المتجر مطلوب لحساب التاجر');
+    }
+
+    final response = await client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: {
+        'full_name': fullName.trim(),
+        'phone': phone.trim(),
+        'role': role,
+        if (storeName != null) 'store_name': storeName.trim(),
+      },
+    );
+
+    if (response.session != null && response.user != null) {
+      await _saveProfile(response.user!, role, fullName, phone, storeName);
+    }
+    return response;
+  }
+
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final response = await client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+    if (response.user != null) {
+      final metadata = response.user!.userMetadata ?? {};
+      await _saveProfile(
+        response.user!,
+        (metadata['role'] == 'seller') ? 'seller' : 'customer',
+        (metadata['full_name'] ?? '').toString(),
+        (metadata['phone'] ?? '').toString(),
+        metadata['store_name']?.toString(),
+      );
+    }
+    return response;
+  }
+
+  Future<void> _saveProfile(
+    User user,
+    String role,
+    String fullName,
+    String phone,
+    String? storeName,
+  ) async {
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'full_name': fullName,
+      'phone': phone.isEmpty ? null : phone,
+      'role': role,
+    });
+
+    if (role == 'seller' && storeName != null && storeName.isNotEmpty) {
+      await client.from('seller_profiles').upsert({
+        'id': user.id,
+        'store_name': storeName,
+      });
+    }
+  }
+
+  Future<void> signOut() => client.auth.signOut();
+
+  Future<List<Map<String, dynamic>>> getProducts() async {
+    final rows = await client
+        .from('products')
+        .select('id, seller_id, category_id, name, description, price, stock, image_url')
+        .eq('is_active', true)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> getCategories() async {
+    final rows = await client
+        .from('categories')
+        .select('id, name')
+        .order('name');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> addProduct({
+    required String name,
+    required String description,
+    required num price,
+    required int stock,
+    required String categoryId,
+    String? imageUrl,
+  }) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('يجب تسجيل الدخول أولاً');
+    }
+    await client.from('products').insert({
+      'seller_id': user.id,
+      'category_id': categoryId,
+      'name': name.trim(),
+      'description': description.trim(),
+      'price': price,
+      'stock': stock,
+      'image_url': imageUrl,
+    });
+  }
+}
