@@ -89,7 +89,7 @@ class RovixBackend {
   Future<List<Map<String, dynamic>>> getProducts() async {
     final rows = await client
         .from('products')
-        .select('id, seller_id, category_id, name, description, price, stock, image_url')
+        .select('id, seller_id, category_id, name, description, price, stock, image_url, categories(name)')
         .eq('is_active', true)
         .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
