@@ -52,7 +52,7 @@ class _RovixHomeState extends State<RovixHome> {
   int tab = 0;
   String category = 'الكل';
   String search = '';
-  final Set<int> cart = {};
+  final Map<int, int> cart = {};
   final Set<int> favourites = {};
   bool _checkingOut = false;
   Future<List<Map<String, dynamic>>>? _ordersFuture;
@@ -155,7 +155,7 @@ class _RovixHomeState extends State<RovixHome> {
           title: const Text('ROVIX', style: TextStyle(color: gold, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 4)),
           centerTitle: true,
           actions: [IconButton(onPressed: () => setState(() => tab = 5), icon: Badge(
-            isLabelVisible: cart.isNotEmpty, label: Text(cart.length.toString()),
+            isLabelVisible: cart.isNotEmpty, label: Text(cart.values.fold<int>(0, (a, b) => a + b).toString()),
             child: const Icon(Icons.shopping_bag_outlined, color: gold),
           ))],
         ),
@@ -315,7 +315,7 @@ class _RovixHomeState extends State<RovixHome> {
   Widget _product(int id, Product p) => InkWell(
     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(
       name: p.name, category: p.category, price: p.price, image: p.image,
-      onAdd: () { if (mounted) setState(() => cart.add(id)); },
+      onAdd: (quantity) { if (mounted) setState(() => cart[id] = (cart[id] ?? 0) + quantity); },
     ))),
     child: Container(
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.3))),
@@ -340,8 +340,8 @@ class _RovixHomeState extends State<RovixHome> {
           style: const TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 14))),
         Padding(padding: const EdgeInsets.all(8), child: SizedBox(height: 38, child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-          onPressed: () => setState(() => cart.add(id)),
-          child: Text(cart.contains(id) ? 'أُضيفت للسلة ✓' : 'أضف إلى السلة', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))))),
+          onPressed: () => setState(() => cart[id] = (cart[id] ?? 0) + 1),
+          child: Text(cart.containsKey(id) ? 'أُضيفت للسلة ✓' : 'أضف إلى السلة', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))))),
       ]),
     ),
   );
@@ -381,12 +381,12 @@ class _RovixHomeState extends State<RovixHome> {
       return;
     }
     try {
-      final items = cart.map((index) {
-        final product = _activeProducts[index];
+      final items = cart.entries.map((entry) {
+        final product = _activeProducts[entry.key];
         if (product.id == null) {
           throw StateError('بعض المنتجات المعروضة تجريبية. حدّث قائمة المنتجات وحاول مجدداً.');
         }
-        return {'product_id': product.id, 'quantity': 1};
+        return {'product_id': product.id, 'quantity': entry.value};
       }).toList();
       setState(() => _checkingOut = true);
       final orderId = await RovixBackend.instance.createOrder(items);
@@ -401,15 +401,27 @@ class _RovixHomeState extends State<RovixHome> {
   }
 
   Widget _cart() {
-    final total = cart.fold<int>(0, (sum, id) => sum + _activeProducts[id].price);
+    final total = cart.entries.fold<int>(0, (sum, entry) => sum + _activeProducts[entry.key].price * entry.value);
     return ListView(padding: const EdgeInsets.all(16), children: [
       const Text('سلة المشتريات', style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold)),
       if (cart.isEmpty) const Padding(padding: EdgeInsets.all(35), child: Center(child: Text('سلتك فارغة حالياً'))),
-      ...cart.map((id) => Card(color: panel, child: ListTile(
-        leading: const Icon(Icons.shopping_bag, color: gold),
-        title: Text(_activeProducts[id].name), subtitle: Text(money(_activeProducts[id].price)),
-        trailing: IconButton(icon: const Icon(Icons.delete_outline, color: gold), onPressed: () => setState(() => cart.remove(id))),
-      ))),
+      ...cart.entries.map((entry) {
+        final id = entry.key;
+        final product = _activeProducts[id];
+        return Card(color: panel, child: ListTile(
+          leading: SizedBox(width: 58, height: 64, child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: product.image.isEmpty
+              ? const ColoredBox(color: black, child: Icon(Icons.checkroom, color: gold))
+              : Image.network(product.image, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const ColoredBox(color: black, child: Icon(Icons.checkroom, color: gold))),
+          )),
+          title: Text(product.name),
+          subtitle: Text(money(product.price) + '  •  الكمية: ' + entry.value.toString()),
+          trailing: IconButton(icon: const Icon(Icons.delete_outline, color: gold),
+            onPressed: () => setState(() => cart.remove(id))),
+        ));
+      }),
       const Divider(color: gold),
       ListTile(title: const Text('المجموع'), trailing: Text(money(total), style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
       FilledButton(
@@ -698,7 +710,7 @@ class _RovixHomeState extends State<RovixHome> {
 class ProductDetailScreen extends StatefulWidget {
   final String name, category, image;
   final int price;
-  final VoidCallback onAdd;
+  final ValueChanged<int> onAdd;
   const ProductDetailScreen({super.key, required this.name, required this.category, required this.price, required this.image, required this.onAdd});
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -739,7 +751,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ]),
             SizedBox(width: double.infinity, height: 52, child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-              onPressed: () { widget.onAdd(); Navigator.pop(context); },
+              onPressed: () { widget.onAdd(quantity); Navigator.pop(context); },
               icon: const Icon(Icons.shopping_cart_outlined),
               label: const Text('أضف إلى السلة', style: TextStyle(fontWeight: FontWeight.bold)))),
           ]),
