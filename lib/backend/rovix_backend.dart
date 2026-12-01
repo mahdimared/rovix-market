@@ -87,6 +87,14 @@ class RovixBackend {
 
   Future<void> signOut() => client.auth.signOut();
 
+  Future<void> sendPasswordReset(String email) async {
+    final value = email.trim();
+    if (value.isEmpty || !value.contains('@')) {
+      throw ArgumentError('أدخل بريدك الإلكتروني الصحيح أولاً');
+    }
+    await client.auth.resetPasswordForEmail(value);
+  }
+
   Future<List<Map<String, dynamic>>> getProducts() async {
     final rows = await client
         .from('products')
