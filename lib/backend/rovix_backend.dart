@@ -103,6 +103,20 @@ class RovixBackend {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  Future<String> createOrder(List<Map<String, dynamic>> items) async {
+    if (currentUser == null) {
+      throw StateError('يجب تسجيل الدخول لإتمام الطلب');
+    }
+    if (items.isEmpty) {
+      throw ArgumentError('السلة فارغة');
+    }
+    final result = await client.rpc(
+      'create_rovix_order',
+      params: {'p_items': items},
+    );
+    return result.toString();
+  }
+
   Future<void> addProduct({
     required String name,
     required String description,
