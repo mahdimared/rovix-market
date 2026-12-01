@@ -117,6 +117,28 @@ class RovixBackend {
     return result.toString();
   }
 
+  Future<List<Map<String, dynamic>>> getMyOrders() async {
+    if (currentUser == null) {
+      throw StateError('يجب تسجيل الدخول لعرض الطلبات');
+    }
+    final rows = await client
+        .from('orders')
+        .select('id, total_amount, commission_amount, status, created_at')
+        .eq('customer_id', currentUser!.id)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> cancelOrder(String orderId) async {
+    if (currentUser == null) {
+      throw StateError('يجب تسجيل الدخول لإلغاء الطلب');
+    }
+    await client.rpc(
+      'cancel_rovix_order',
+      params: {'p_order_id': orderId},
+    );
+  }
+
   Future<void> addProduct({
     required String name,
     required String description,
