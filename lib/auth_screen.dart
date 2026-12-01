@@ -41,6 +41,23 @@ class _RovixAuthScreenState extends State<RovixAuthScreen> {
     super.dispose();
   }
 
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = 'أدخل بريدك الإلكتروني الصحيح أولاً');
+      return;
+    }
+    setState(() { _busy = true; _error = null; _notice = null; });
+    try {
+      await RovixBackend.instance.sendPasswordReset(email);
+      if (mounted) setState(() => _notice = 'إذا كان البريد مسجلاً، فسيصلك رابط إعادة تعيين كلمة المرور.');
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() { _busy = true; _error = null; _notice = null; });
@@ -134,6 +151,15 @@ class _RovixAuthScreenState extends State<RovixAuthScreen> {
                     decoration: _decoration('كلمة المرور', Icons.lock_outline),
                     validator: (v) => (v == null || v.length < 6) ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' : null,
                   ),
+                  if (!_register) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _busy ? null : _resetPassword,
+                        child: const Text('نسيت كلمة المرور؟', style: TextStyle(color: _gold)),
+                      ),
+                    ),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(_error!, style: const TextStyle(color: Colors.redAccent)),
