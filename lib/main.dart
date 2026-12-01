@@ -499,7 +499,7 @@ class _RovixHomeState extends State<RovixHome> {
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
           onPressed: () async {
-            final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RovixAuthScreen()));
+            final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RovixAuthScreen(initialRegister: true)));
             if (result == true && mounted) {
               setState(() {});
               _loadProductsFromSupabase();
