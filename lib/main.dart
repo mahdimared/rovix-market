@@ -409,38 +409,201 @@ class _RovixHomeState extends State<RovixHome> {
   }
 
   Widget _cart() {
-    final total = cart.entries.fold<int>(0, (sum, entry) => sum + _activeProducts[entry.key].price * entry.value);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('سلة المشتريات', style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold)),
-      if (cart.isEmpty) const Padding(padding: EdgeInsets.all(35), child: Center(child: Text('سلتك فارغة حالياً'))),
-      ...cart.entries.map((entry) {
-        final id = entry.key;
-        final product = _activeProducts[id];
-        return Card(color: panel, child: ListTile(
-          leading: SizedBox(width: 58, height: 64, child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: product.image.isEmpty
-              ? const ColoredBox(color: black, child: Icon(Icons.checkroom, color: gold))
-              : Image.network(product.image, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const ColoredBox(color: black, child: Icon(Icons.checkroom, color: gold))),
-          )),
-          title: Text(product.name),
-          subtitle: Text(money(product.price) + '  •  الكمية: ' + entry.value.toString()),
-          trailing: IconButton(icon: const Icon(Icons.delete_outline, color: gold),
-            onPressed: () => setState(() => cart.remove(id))),
-        ));
-      }),
-      const Divider(color: gold),
-      ListTile(title: const Text('المجموع'), trailing: Text(money(total), style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
-      FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-        onPressed: cart.isEmpty || _checkingOut ? null : _checkout,
-        child: _checkingOut
-            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: black))
-            : const Text('إتمام الطلب'),
-      ),
-    ]);
+    final entries = cart.entries.toList();
+    final total = entries.fold<int>(
+      0,
+      (sum, entry) => sum + _activeProducts[entry.key].price * entry.value,
+    );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'سلة المشتريات',
+                style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold),
+              ),
+            ),
+            Text('${entries.fold<int>(0, (sum, entry) => sum + entry.value)} قطعة',
+                style: const TextStyle(color: cream)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (entries.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: gold.withOpacity(.25)),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.shopping_bag_outlined, color: gold, size: 48),
+                SizedBox(height: 10),
+                Text('سلتك فارغة حالياً', style: TextStyle(color: cream)),
+                SizedBox(height: 5),
+                Text('اختر منتجاتك لتظهر هنا', style: TextStyle(color: Colors.white54)),
+              ],
+            ),
+          ),
+        ...entries.map((entry) {
+          final id = entry.key;
+          final product = _activeProducts[id];
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: gold.withOpacity(.22)),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 76,
+                    height: 84,
+                    child: product.image.isEmpty
+                        ? const ColoredBox(
+                            color: black,
+                            child: Icon(Icons.checkroom, color: gold, size: 32),
+                          )
+                        : Image.network(
+                            product.image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(
+                              color: black,
+                              child: Icon(Icons.checkroom, color: gold, size: 32),
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: cream, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 5),
+                      Text(money(product.price),
+                          style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _quantityButton(
+                            icon: Icons.remove,
+                            onTap: () => setState(() {
+                              if (entry.value <= 1) {
+                                cart.remove(id);
+                              } else {
+                                cart[id] = entry.value - 1;
+                              }
+                            }),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                            child: Text(entry.value.toString(),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          ),
+                          _quantityButton(
+                            icon: Icons.add,
+                            onTap: () => setState(() => cart[id] = entry.value + 1),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            tooltip: 'حذف المنتج',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => setState(() => cart.remove(id)),
+                            icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: panel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: gold.withOpacity(.3)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Text('المجموع الفرعي', style: TextStyle(color: cream)),
+                  const Spacer(),
+                  Text(money(total), style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Row(
+                children: [
+                  Text('التوصيل', style: TextStyle(color: cream)),
+                  Spacer(),
+                  Text('يُحدد لاحقاً', style: TextStyle(color: Colors.white54)),
+                ],
+              ),
+              const Divider(color: gold, height: 22),
+              Row(
+                children: [
+                  const Text('الإجمالي', style: TextStyle(color: cream, fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  Text(money(total), style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.w900)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: gold,
+                    foregroundColor: black,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  onPressed: cart.isEmpty || _checkingOut ? null : _checkout,
+                  child: _checkingOut
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: black),
+                        )
+                      : const Text('متابعة وإتمام الطلب', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
+
+  Widget _quantityButton({required IconData icon, required VoidCallback onTap}) =>
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: gold.withOpacity(.6)),
+          ),
+          child: Icon(icon, color: gold, size: 17),
+        ),
+      );
 
   Widget _orders() {
     final user = RovixBackend.instance.currentUser;
