@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Data access for the ROVIX marketplace.
@@ -182,6 +183,25 @@ class RovixBackend {
       'stock': stock,
       'image_url': imageUrl,
     }).eq('id', productId).eq('seller_id', user.id);
+  }
+
+  Future<String> uploadProductImage({
+    required Uint8List bytes,
+    required String fileExtension,
+    required String contentType,
+  }) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('يجب تسجيل الدخول أولاً');
+    }
+    final safeExtension = fileExtension.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final path = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.${safeExtension.isEmpty ? 'jpg' : safeExtension}';
+    await client.storage.from('rovix-products').uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: contentType, upsert: false),
+    );
+    return client.storage.from('rovix-products').getPublicUrl(path);
   }
 
   Future<void> addProduct({
