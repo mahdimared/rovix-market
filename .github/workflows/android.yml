@@ -42,19 +42,20 @@ jobs:
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@drawable/rovix_icon"#' android/app/src/main/AndroidManifest.xml
       - name: Install packages
         run: flutter pub get
-      - name: Disable only the problematic release lint task in CI
+      - name: Disable crashing release lint task in all Android modules
         run: |
-          APP_GRADLE="$(find android/app -maxdepth 1 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) | head -n 1)"
-          if [ -z "$APP_GRADLE" ]; then
-            echo "Android app Gradle file not found"
+          if [ ! -f android/build.gradle ]; then
+            echo "Android root Gradle file not found"
             exit 1
           fi
-          cat >> "$APP_GRADLE" <<'GRADLE'
+          cat >> android/build.gradle <<'GRADLE'
           
-          // Work around upstream lintVitalAnalyzeRelease parser crash in CI.
-          tasks.configureEach {
-              if (name == "lintVitalAnalyzeRelease") {
-                  enabled = false
+          // Work around the Android lint parser crash in dependency modules.
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVitalAnalyze")) {
+                      enabled = false
+                  }
               }
           }
           GRADLE
