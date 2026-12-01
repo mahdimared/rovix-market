@@ -74,7 +74,16 @@ class _RovixHomeState extends State<RovixHome> {
   Future<void> _loadProductsFromSupabase() async {
     try {
       final rows = await RovixBackend.instance.getProducts();
-      if (rows.isEmpty) return;
+      if (rows.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _activeProducts = [];
+          _usingDemoProducts = false;
+          cart.clear();
+          favourites.clear();
+        });
+        return;
+      }
       final loaded = rows.map((row) {
         final categoryData = row['categories'];
         final categoryName = categoryData is Map
@@ -94,6 +103,10 @@ class _RovixHomeState extends State<RovixHome> {
       setState(() {
         _activeProducts = loaded;
         _usingDemoProducts = false;
+        // Product list indices can change after a refresh; clear index-based
+        // local selections so cart/favourites never point at the wrong item.
+        cart.clear();
+        favourites.clear();
       });
     } catch (error) {
       debugPrint('ROVIX products could not be loaded: $error');
@@ -338,7 +351,41 @@ class _RovixHomeState extends State<RovixHome> {
     ]);
   }
 
-  Widget _seller() => ListView(padding: const EdgeInsets.all(18), children: [
+  Widget _seller() {
+    final user = RovixBackend.instance.currentUser;
+    final role = user?.userMetadata?['role']?.toString();
+    if (user == null || role != 'seller') {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.storefront_outlined, color: gold, size: 58),
+              const SizedBox(height: 14),
+              const Text(
+                'لوحة التاجر متاحة لحسابات التجار فقط',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: cream, fontSize: 17),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+                onPressed: () async {
+                  final result = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(builder: (_) => const RovixAuthScreen()),
+                  );
+                  if (result == true && mounted) setState(() {});
+                },
+                child: const Text('تسجيل الدخول بحساب تاجر'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ListView(padding: const EdgeInsets.all(18), children: [
     const Text('لوحة التاجر', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold)),
     const SizedBox(height: 14),
     Card(color: panel, child: ListTile(
@@ -357,7 +404,8 @@ class _RovixHomeState extends State<RovixHome> {
     const Card(color: panel, child: ListTile(leading: Icon(Icons.inventory_2, color: gold), title: Text('إدارة المنتجات'), subtitle: Text('إضافة المنتجات وتعديلها'))),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.shopping_bag, color: gold), title: Text('الطلبات'), subtitle: Text('متابعة طلبات الزبائن'))),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.analytics, color: gold), title: Text('المبيعات والعمولة'), subtitle: Text('العمولة المستهدفة للمنصة 10%'))),
-  ]);
+    ]);
+  }
 
   Widget _tile(IconData icon, String title, VoidCallback action) => Card(color: panel, child: ListTile(
     leading: Icon(icon, color: gold), title: Text(title),
