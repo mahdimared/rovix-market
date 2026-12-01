@@ -22,7 +22,7 @@ jobs:
         run: flutter create --platforms=android --project-name=rovix .
       - name: Ensure Android internet permission
         run: |
-          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
       - name: Set ROVIX launcher icon
         run: |
           mkdir -p android/app/src/main/res/drawable
@@ -42,14 +42,22 @@ jobs:
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@drawable/rovix_icon"#' android/app/src/main/AndroidManifest.xml
       - name: Install packages
         run: flutter pub get
-      - name: Work around Android lint parser crash in image_picker dependency
+      - name: Disable only the problematic release lint task in CI
         run: |
-          APP_GRADLE="$(find android/app -maxdepth 1 -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' \\) | head -n 1)"
+          APP_GRADLE="$(find android/app -maxdepth 1 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) | head -n 1)"
           if [ -z "$APP_GRADLE" ]; then
             echo "Android app Gradle file not found"
             exit 1
           fi
-          printf '\n// Work around upstream lintVitalAnalyzeRelease parser crash in CI.\\ntasks.configureEach { if (name == "lintVitalAnalyzeRelease") { enabled = false } }\\n' >> "$APP_GRADLE"
+          cat >> "$APP_GRADLE" <<'GRADLE'
+          
+          // Work around upstream lintVitalAnalyzeRelease parser crash in CI.
+          tasks.configureEach {
+              if (name == "lintVitalAnalyzeRelease") {
+                  enabled = false
+              }
+          }
+          GRADLE
       - name: Build release APK
         run: flutter build apk --release
       - name: Upload APK
