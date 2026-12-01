@@ -36,9 +36,9 @@ class RovixApp extends StatelessWidget {
 }
 
 class Product {
-  const Product(this.name, this.category, this.price, this.oldPrice, this.image, this.rating, {this.id});
-  final String name, category, image, rating;
-  final int price, oldPrice;
+  const Product(this.name, this.category, this.price, this.oldPrice, this.image, this.rating, {this.id, this.description = '', this.stock = 0});
+  final String name, category, image, rating, description;
+  final int price, oldPrice, stock;
   final String? id;
 }
 
@@ -116,6 +116,8 @@ class _RovixHomeState extends State<RovixHome> {
           (row['image_url'] ?? '').toString(),
           'جديد',
           id: row['id']?.toString(),
+          description: (row['description'] ?? '').toString(),
+          stock: (row['stock'] as num?)?.toInt() ?? 0,
         );
       }).toList();
       if (!mounted) return;
@@ -323,6 +325,7 @@ class _RovixHomeState extends State<RovixHome> {
   Widget _product(int id, Product p) => InkWell(
     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(
       name: p.name, category: p.category, price: p.price, image: p.image,
+      description: p.description, stock: p.stock,
       onAdd: (quantity) { if (mounted) setState(() => cart[id] = (cart[id] ?? 0) + quantity); },
     ))),
     child: Container(
@@ -879,57 +882,155 @@ class _RovixHomeState extends State<RovixHome> {
 
 
 class ProductDetailScreen extends StatefulWidget {
-  final String name, category, image;
-  final int price;
+  final String name, category, image, description;
+  final int price, stock;
   final ValueChanged<int> onAdd;
-  const ProductDetailScreen({super.key, required this.name, required this.category, required this.price, required this.image, required this.onAdd});
+  const ProductDetailScreen({
+    super.key,
+    required this.name,
+    required this.category,
+    required this.price,
+    required this.image,
+    required this.description,
+    required this.stock,
+    required this.onAdd,
+  });
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int quantity = 1;
+
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(
-      backgroundColor: black,
-      appBar: AppBar(backgroundColor: black, foregroundColor: gold, title: const Text('تفاصيل المنتج')),
-      body: Column(children: [
-        Expanded(child: Stack(fit: StackFit.expand, children: [
-          widget.image.isEmpty
-            ? const ColoredBox(color: panel, child: Icon(Icons.checkroom, color: gold, size: 100))
-            : Image.network(widget.image, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const ColoredBox(color: panel, child: Icon(Icons.checkroom, color: gold, size: 100))),
-          Positioned(right: 16, top: 16, child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(color: black.withOpacity(.75), borderRadius: BorderRadius.circular(18)),
-            child: Text(widget.category, style: const TextStyle(color: gold)))),
-        ])),
-        Container(
-          width: double.infinity, padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          decoration: BoxDecoration(color: panel, border: Border(top: BorderSide(color: gold.withOpacity(.45)))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.name, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            Text(widget.price.toString() + ' د.ع', style: const TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 16),
-            Row(children: [
-              const Text('الكمية', style: TextStyle(color: cream)), const Spacer(),
-              IconButton(onPressed: quantity > 1 ? () => setState(() => quantity--) : null, icon: const Icon(Icons.remove_circle_outline, color: gold)),
-              Text(quantity.toString(), style: const TextStyle(color: Colors.white, fontSize: 18)),
-              IconButton(onPressed: () => setState(() => quantity++), icon: const Icon(Icons.add_circle_outline, color: gold)),
-            ]),
-            SizedBox(width: double.infinity, height: 52, child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-              onPressed: () { widget.onAdd(quantity); Navigator.pop(context); },
-              icon: const Icon(Icons.shopping_cart_outlined),
-              label: const Text('أضف إلى السلة', style: TextStyle(fontWeight: FontWeight.bold)))),
-          ]),
+  Widget build(BuildContext context) {
+    final available = widget.stock > 0;
+    final total = widget.price * quantity;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: black,
+        appBar: AppBar(
+          backgroundColor: black,
+          foregroundColor: gold,
+          title: const Text('تفاصيل المنتج'),
         ),
-      ]),
-    ),
-  );
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    SizedBox(
+                      height: 340,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          widget.image.isEmpty
+                              ? const ColoredBox(
+                                  color: panel,
+                                  child: Icon(Icons.checkroom, color: gold, size: 100),
+                                )
+                              : Image.network(
+                                  widget.image,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(
+                                    color: panel,
+                                    child: Icon(Icons.checkroom, color: gold, size: 100),
+                                  ),
+                                ),
+                          Positioned(
+                            right: 16,
+                            top: 16,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: black.withOpacity(.78),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Text(widget.category, style: const TextStyle(color: gold)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.name, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 9),
+                          Text('${widget.price} د.ع', style: const TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Icon(available ? Icons.check_circle_outline : Icons.remove_circle_outline,
+                                  color: available ? Colors.greenAccent : Colors.redAccent, size: 18),
+                              const SizedBox(width: 7),
+                              Text(
+                                available ? 'متوفر في المخزون: ${widget.stock}' : 'نفد من المخزون',
+                                style: TextStyle(color: available ? Colors.white70 : Colors.redAccent),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          const Text('وصف المنتج', style: TextStyle(color: cream, fontSize: 17, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 7),
+                          Text(
+                            widget.description.trim().isEmpty ? 'لا يوجد وصف مضاف لهذا المنتج حالياً.' : widget.description,
+                            style: const TextStyle(color: Colors.white70, height: 1.6),
+                          ),
+                          const SizedBox(height: 22),
+                          Row(
+                            children: [
+                              const Text('الكمية', style: TextStyle(color: cream, fontSize: 16)),
+                              const Spacer(),
+                              IconButton(
+                                onPressed: quantity > 1 ? () => setState(() => quantity--) : null,
+                                icon: const Icon(Icons.remove_circle_outline, color: gold),
+                              ),
+                              Text(quantity.toString(), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                              IconButton(
+                                onPressed: available && quantity < widget.stock ? () => setState(() => quantity++) : null,
+                                icon: const Icon(Icons.add_circle_outline, color: gold),
+                              ),
+                            ],
+                          ),
+                          Text('المجموع: $total د.ع', style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 17)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                decoration: BoxDecoration(
+                  color: panel,
+                  border: Border(top: BorderSide(color: gold.withOpacity(.35))),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+                    onPressed: available ? () { widget.onAdd(quantity); Navigator.pop(context); } : null,
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: Text(
+                      available ? 'أضف إلى السلة' : 'غير متوفر حالياً',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SellerStatsScreen extends StatefulWidget {
