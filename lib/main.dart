@@ -186,22 +186,30 @@ class _RovixHomeState extends State<RovixHome> {
       padding: const EdgeInsets.all(16),
       children: [
         Container(
-          height: 190,
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: gold.withOpacity(.5)),
-            gradient: const LinearGradient(colors: [Color(0xFF302719), black], begin: Alignment.topRight, end: Alignment.bottomLeft),
-          ),
-          child: Stack(children: [
-            Positioned(left: 0, bottom: -22, child: Icon(Icons.shopping_bag_outlined, size: 145, color: gold.withOpacity(.12))),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: const [
-              Text('أناقتك في كل مكان', style: TextStyle(color: gold, fontSize: 27, fontWeight: FontWeight.bold)),
-              SizedBox(height: 10),
-              Text('تسوّق بذكاء .. عِش الأناقة', style: TextStyle(color: cream, fontSize: 15)),
-              SizedBox(height: 18),
-              Text('FASHION  •  STYLE  •  MORE', style: TextStyle(color: gold, letterSpacing: 2, fontSize: 11)),
-            ]),
+          height: 218,
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22), border: Border.all(color: gold.withOpacity(.45))),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(fit: StackFit.expand, children: [
+            if (_activeProducts.isNotEmpty && _activeProducts.first.image.isNotEmpty)
+              Image.network(_activeProducts.first.image, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(color: black)),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.centerLeft, end: Alignment.centerRight,
+              colors: [Color(0xEE050505), Color(0x99050505), Color(0x22050505)]))),
+            Padding(padding: const EdgeInsets.all(20), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                Text('أناقتك في كل مكان', style: TextStyle(color: gold, fontSize: 26, fontWeight: FontWeight.w900)),
+                SizedBox(height: 8),
+                Text('تسوّق بذكاء .. عِش الأناقة', style: TextStyle(color: Colors.white, fontSize: 15)),
+                SizedBox(height: 16),
+                Text('FASHION  •  STYLE  •  MORE', style: TextStyle(color: gold, letterSpacing: 2, fontSize: 10)),
+              ])),
+            Positioned(bottom: 12, left: 16, child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+              onPressed: () => setState(() { tab = 0; category = 'الكل'; }),
+              child: const Text('تسوّق الآن', style: TextStyle(fontWeight: FontWeight.bold)),
+            )),
           ]),
         ),
         const SizedBox(height: 17),
@@ -227,7 +235,7 @@ class _RovixHomeState extends State<RovixHome> {
             scrollDirection: Axis.horizontal,
             children: categories
                 .where((name) => name != 'الكل')
-                .map((name) => _category(name, _categoryIcon(name)))
+                .map((name) => _category(name, _categoryIcon(name), _categoryImage(name)))
                 .toList(),
           ),
         ),
@@ -276,53 +284,96 @@ class _RovixHomeState extends State<RovixHome> {
     return Icons.category_outlined;
   }
 
-  Widget _category(String name, IconData icon) => GestureDetector(
+  String _categoryImage(String name) {
+    for (final product in _activeProducts) {
+      if (product.category == name && product.image.isNotEmpty) return product.image;
+    }
+    return '';
+  }
+
+  Widget _category(String name, IconData icon, String image) => GestureDetector(
     onTap: () => setState(() { category = name; tab = 0; }),
     child: Container(
-      width: 88, margin: const EdgeInsets.only(left: 10),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: gold.withOpacity(.35))),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, color: gold, size: 29), const SizedBox(height: 7),
-        Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: cream)),
+      width: 94, margin: const EdgeInsets.only(left: 10),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.38))),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(fit: StackFit.expand, children: [
+        if (image.isNotEmpty) Image.network(image, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => ColoredBox(color: panel, child: Icon(icon, color: gold, size: 32))),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Color(0xEE050505)]))),
+        Align(alignment: Alignment.bottomCenter, child: Padding(
+          padding: const EdgeInsets.only(bottom: 9, left: 3, right: 3),
+          child: Text(name, textAlign: TextAlign.center, maxLines: 2,
+            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+        )),
       ]),
     ),
   );
 
-  Widget _product(int id, Product p) => Container(
-    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: gold.withOpacity(.25))),
-    clipBehavior: Clip.antiAlias,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(child: Stack(fit: StackFit.expand, children: [
-        Image.network(p.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF292929), child: const Icon(Icons.checkroom, size: 55, color: gold))),
-        Positioned(top: 3, left: 3, child: IconButton(
-          onPressed: () => setState(() => favourites.contains(id) ? favourites.remove(id) : favourites.add(id)),
-          icon: Icon(favourites.contains(id) ? Icons.favorite : Icons.favorite_border, color: gold, size: 25),
-        )),
-        Positioned(bottom: 7, right: 7, child: Text(p.rating + ' ★', style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
-      ])),
-      Padding(padding: const EdgeInsets.fromLTRB(9, 9, 9, 3), child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontWeight: FontWeight.bold))),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Row(children: [
-        Text(money(p.price), style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 12)),
-        const Spacer(),
-        Text(money(p.oldPrice), style: const TextStyle(color: Colors.white38, fontSize: 9, decoration: TextDecoration.lineThrough)),
-      ])),
-      Padding(padding: const EdgeInsets.all(8), child: SizedBox(height: 38, child: FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-        onPressed: () => setState(() => cart.add(id)),
-        child: Text(cart.contains(id) ? 'أُضيفت للسلة ✓' : 'أضف إلى السلة', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-      ))),
-    ]),
+  Widget _product(int id, Product p) => InkWell(
+    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(
+      name: p.name, category: p.category, price: p.price, image: p.image,
+      onAdd: () { if (mounted) setState(() => cart.add(id)); },
+    ))),
+    child: Container(
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.3))),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: Stack(fit: StackFit.expand, children: [
+          p.image.isEmpty
+            ? const ColoredBox(color: Color(0xFF292929), child: Icon(Icons.checkroom, size: 55, color: gold))
+            : Image.network(p.image, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF292929), child: Icon(Icons.checkroom, size: 55, color: gold))),
+          Positioned(top: 3, left: 3, child: IconButton(
+            onPressed: () => setState(() => favourites.contains(id) ? favourites.remove(id) : favourites.add(id)),
+            icon: Icon(favourites.contains(id) ? Icons.favorite : Icons.favorite_border, color: gold, size: 25))),
+          Positioned(bottom: 7, right: 7, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: black.withOpacity(.75), borderRadius: BorderRadius.circular(10)),
+            child: Text(p.category, style: const TextStyle(color: cream, fontSize: 10)))),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(9, 9, 9, 3), child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: cream, fontWeight: FontWeight.bold))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Text(money(p.price),
+          style: const TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 14))),
+        Padding(padding: const EdgeInsets.all(8), child: SizedBox(height: 38, child: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+          onPressed: () => setState(() => cart.add(id)),
+          child: Text(cart.contains(id) ? 'أُضيفت للسلة ✓' : 'أضف إلى السلة', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))))),
+      ]),
+    ),
   );
 
-  Widget _categories() => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('الأقسام', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold)),
-    const SizedBox(height: 14),
-    ...categories.where((c) => c != 'الكل').map((c) => Card(color: panel, child: ListTile(
-      leading: const Icon(Icons.category_outlined, color: gold), title: Text(c),
-      trailing: const Icon(Icons.chevron_left, color: gold),
-      onTap: () => setState(() { category = c; tab = 0; }),
-    ))),
-  ]);
+  Widget _categories() => GridView.builder(
+    padding: const EdgeInsets.all(16),
+    itemCount: categories.where((c) => c != 'الكل').length,
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .82),
+    itemBuilder: (context, index) {
+      final values = categories.where((c) => c != 'الكل').toList();
+      final name = values[index];
+      final image = _categoryImage(name);
+      return InkWell(
+        onTap: () => setState(() { category = name; tab = 0; }),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.4))),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(fit: StackFit.expand, children: [
+            if (image.isNotEmpty) Image.network(image, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => ColoredBox(color: panel, child: Icon(_categoryIcon(name), color: gold, size: 55))),
+            if (image.isEmpty) ColoredBox(color: panel, child: Icon(_categoryIcon(name), color: gold, size: 55)),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xF0000000)]))),
+            Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.all(14),
+              child: Text(name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)))),
+          ]),
+        ),
+      );
+    },
+  );
 
   Future<void> _checkout() async {
     if (RovixBackend.instance.currentUser == null) {
@@ -643,6 +694,60 @@ class _RovixHomeState extends State<RovixHome> {
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
+
+class ProductDetailScreen extends StatefulWidget {
+  final String name, category, image;
+  final int price;
+  final VoidCallback onAdd;
+  const ProductDetailScreen({super.key, required this.name, required this.category, required this.price, required this.image, required this.onAdd});
+  @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  int quantity = 1;
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: black,
+      appBar: AppBar(backgroundColor: black, foregroundColor: gold, title: const Text('تفاصيل المنتج')),
+      body: Column(children: [
+        Expanded(child: Stack(fit: StackFit.expand, children: [
+          widget.image.isEmpty
+            ? const ColoredBox(color: panel, child: Icon(Icons.checkroom, color: gold, size: 100))
+            : Image.network(widget.image, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(color: panel, child: Icon(Icons.checkroom, color: gold, size: 100))),
+          Positioned(right: 16, top: 16, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: black.withOpacity(.75), borderRadius: BorderRadius.circular(18)),
+            child: Text(widget.category, style: const TextStyle(color: gold)))),
+        ])),
+        Container(
+          width: double.infinity, padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          decoration: BoxDecoration(color: panel, border: Border(top: BorderSide(color: gold.withOpacity(.45)))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.name, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            Text(widget.price.toString() + ' د.ع', style: const TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 16),
+            Row(children: [
+              const Text('الكمية', style: TextStyle(color: cream)), const Spacer(),
+              IconButton(onPressed: quantity > 1 ? () => setState(() => quantity--) : null, icon: const Icon(Icons.remove_circle_outline, color: gold)),
+              Text(quantity.toString(), style: const TextStyle(color: Colors.white, fontSize: 18)),
+              IconButton(onPressed: () => setState(() => quantity++), icon: const Icon(Icons.add_circle_outline, color: gold)),
+            ]),
+            SizedBox(width: double.infinity, height: 52, child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+              onPressed: () { widget.onAdd(); Navigator.pop(context); },
+              icon: const Icon(Icons.shopping_cart_outlined),
+              label: const Text('أضف إلى السلة', style: TextStyle(fontWeight: FontWeight.bold)))),
+          ]),
+        ),
+      ]),
+    ),
+  );
+}
 
 class SellerStatsScreen extends StatefulWidget {
   const SellerStatsScreen({super.key});
