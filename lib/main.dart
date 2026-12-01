@@ -391,6 +391,35 @@ class _RovixHomeState extends State<RovixHome> {
       _message('سجّل الدخول بحساب زبون أولاً لإتمام الطلب.');
       return;
     }
+    if (cart.isEmpty || _checkingOut) return;
+    final itemCount = cart.values.fold<int>(0, (sum, quantity) => sum + quantity);
+    final orderTotal = cart.entries.fold<int>(
+      0,
+      (sum, entry) => sum + _activeProducts[entry.key].price * entry.value,
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('تأكيد الطلب', style: TextStyle(color: gold)),
+        content: Text(
+          'عدد القطع: $itemCount\\nإجمالي المنتجات: ${money(orderTotal)}\\n\\nهل تريد تسجيل الطلب الآن؟',
+          style: const TextStyle(color: cream, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('مراجعة السلة'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('تأكيد الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       final items = cart.entries.map((entry) {
         final product = _activeProducts[entry.key];
