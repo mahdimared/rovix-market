@@ -42,20 +42,20 @@ jobs:
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@drawable/rovix_icon"#' android/app/src/main/AndroidManifest.xml
       - name: Install packages
         run: flutter pub get
-      - name: Disable crashing release lint task in all Android modules
+      - name: Build release APK
         run: |
-          mkdir -p "$GRADLE_USER_HOME/init.d"
-          cat > "$GRADLE_USER_HOME/init.d/disable-release-lint.gradle" <<'GRADLE'
-          gradle.beforeProject { project ->
-              project.tasks.configureEach {
-                  if (name.startsWith("lintVitalAnalyze")) {
-                      enabled = false
+          cat > "$RUNNER_TEMP/disable-release-lint.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              rootProject.allprojects {
+                  tasks.configureEach {
+                      if (name.startsWith("lintVitalAnalyze")) {
+                          enabled = false
+                      }
                   }
               }
           }
           GRADLE
-      - name: Build release APK
-        run: flutter build apk --release
+          GRADLE_OPTS="${GRADLE_OPTS:-} -I $RUNNER_TEMP/disable-release-lint.gradle" flutter build apk --release
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
