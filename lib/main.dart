@@ -219,13 +219,16 @@ class _RovixHomeState extends State<RovixHome> {
           const Spacer(),
           TextButton(onPressed: () => setState(() => tab = 1), child: const Text('عرض الكل', style: TextStyle(color: gold))),
         ]),
-        SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, children: [
-          _category('أحذية', Icons.directions_run),
-          _category('ملابس كاجوال', Icons.checkroom),
-          _category('ملابس رسمية', Icons.business_center),
-          _category('جاكيتات', Icons.dry_cleaning),
-          _category('إكسسوارات', Icons.watch),
-        ])),
+        SizedBox(
+          height: 92,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: categories
+                .where((name) => name != 'الكل')
+                .map((name) => _category(name, _categoryIcon(name)))
+                .toList(),
+          ),
+        ),
         const SizedBox(height: 18),
         Text(tab == 2 ? 'المفضلة' : 'أحدث المنتجات', style: const TextStyle(color: cream, fontSize: 19, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
@@ -260,6 +263,15 @@ class _RovixHomeState extends State<RovixHome> {
           ),
       ],
     );
+  }
+
+  IconData _categoryIcon(String name) {
+    final value = name.toLowerCase();
+    if (value.contains('حذاء') || value.contains('أحذية')) return Icons.directions_run;
+    if (value.contains('إكسسوار') || value.contains('ساعة')) return Icons.watch;
+    if (value.contains('جاكيت')) return Icons.dry_cleaning;
+    if (value.contains('ملابس') || value.contains('قميص')) return Icons.checkroom;
+    return Icons.category_outlined;
   }
 
   Widget _category(String name, IconData icon) => GestureDetector(
