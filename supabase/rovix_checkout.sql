@@ -13,6 +13,7 @@ declare
   v_order_id uuid;
   v_total numeric(12,2) := 0;
   v_item record;
+  v_customer_role text;
 begin
   if v_customer is null then
     raise exception 'يجب تسجيل الدخول لإتمام الطلب';
@@ -43,9 +44,17 @@ begin
     raise exception 'يوجد منتج غير متاح في السلة';
   end if;
 
-  -- Validate the customer profile before creating the order.
-  if not exists (select 1 from public.profiles where id = v_customer) then
+  -- Only customer accounts may place orders; sellers must use the seller dashboard.
+  select role into v_customer_role
+  from public.profiles
+  where id = v_customer;
+
+  if not found then
     raise exception 'ملف حساب الزبون غير موجود';
+  end if;
+
+  if v_customer_role <> 'customer' then
+    raise exception 'حساب التاجر لا يمكنه إنشاء طلب شراء';
   end if;
 
   -- Lock each product row, validate stock, and calculate the trusted total
