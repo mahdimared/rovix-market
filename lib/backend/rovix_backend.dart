@@ -139,6 +139,42 @@ class RovixBackend {
     );
   }
 
+  Future<List<Map<String, dynamic>>> getMyProducts() async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('يجب تسجيل الدخول أولاً');
+    }
+    final rows = await client
+        .from('products')
+        .select('id, category_id, name, description, price, stock, image_url, categories(name)')
+        .eq('seller_id', user.id)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> updateProduct({
+    required String productId,
+    required String name,
+    required String description,
+    required num price,
+    required int stock,
+    required String categoryId,
+    String? imageUrl,
+  }) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('يجب تسجيل الدخول أولاً');
+    }
+    await client.from('products').update({
+      'category_id': categoryId,
+      'name': name.trim(),
+      'description': description.trim(),
+      'price': price,
+      'stock': stock,
+      'image_url': imageUrl,
+    }).eq('id', productId).eq('seller_id', user.id);
+  }
+
   Future<void> addProduct({
     required String name,
     required String description,
