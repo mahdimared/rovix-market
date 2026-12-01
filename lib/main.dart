@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend/rovix_backend.dart';
 import 'auth_screen.dart';
@@ -845,6 +847,24 @@ class _AddProductScreenState extends State<AddProductScreen> {
   String? _categoryId;
   bool _loadingCategories = true;
   bool _saving = false;
+  XFile? _selectedImage;
+
+  Future<void> _pickImage() async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1600,
+      );
+      if (image != null && mounted) setState(() => _selectedImage = image);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر اختيار الصورة: $e')),
+        );
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -887,7 +907,23 @@ class _AddProductScreenState extends State<AddProductScreen> {
     }
     setState(() => _saving = true);
     try {
-      final imageUrl = _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim();
+      String? imageUrl = _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim();
+      if (_selectedImage != null) {
+        final bytes = await _selectedImage!.readAsBytes();
+        final name = _selectedImage!.name;
+        final extension = name.contains('.') ? name.split('.').last : 'jpg';
+        final contentType = switch (extension.toLowerCase()) {
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          'gif' => 'image/gif',
+          _ => 'image/jpeg',
+        };
+        imageUrl = await RovixBackend.instance.uploadProductImage(
+          bytes: bytes,
+          fileExtension: extension,
+          contentType: contentType,
+        );
+      }
       if (widget.product == null) {
         await RovixBackend.instance.addProduct(
           name: _name.text,
@@ -973,7 +1009,34 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 validator: (v) => v == null ? 'اختر القسم' : null,
               ),
             const SizedBox(height: 13),
-            TextFormField(controller: _imageUrl, keyboardType: TextInputType.url, decoration: _decoration('رابط صورة المنتج (اختياري)', Icons.image_outlined)),
+            TextFormField(
+              controller: _imageUrl,
+              keyboardType: TextInputType.url,
+              decoration: _decoration('رابط صورة المنتج (اختياري)', Icons.image_outlined),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _saving ? null : _pickImage,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(_selectedImage == null ? 'اختيار صورة من الهاتف' : 'تغيير الصورة المختارة'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: gold,
+                side: const BorderSide(color: gold),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+              ),
+            ),
+            if (_selectedImage != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  File(_selectedImage!.path),
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ],
             const SizedBox(height: 22),
             SizedBox(
               height: 52,
