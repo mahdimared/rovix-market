@@ -6,7 +6,8 @@ const _black = Color(0xFF080808);
 const _panel = Color(0xFF191919);
 
 class RovixAuthScreen extends StatefulWidget {
-  const RovixAuthScreen({super.key});
+  final bool initialRegister;
+  const RovixAuthScreen({super.key, this.initialRegister = false});
   @override
   State<RovixAuthScreen> createState() => _RovixAuthScreenState();
 }
@@ -23,6 +24,12 @@ class _RovixAuthScreenState extends State<RovixAuthScreen> {
   bool _busy = false;
   String? _error;
   String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _register = widget.initialRegister;
+  }
 
   @override
   void dispose() {
