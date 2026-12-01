@@ -42,20 +42,26 @@ jobs:
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@drawable/rovix_icon"#' android/app/src/main/AndroidManifest.xml
       - name: Install packages
         run: flutter pub get
-      - name: Build release APK
+      - name: Configure Android release lint workaround
         run: |
-          cat > "$RUNNER_TEMP/disable-release-lint.gradle" <<'GRADLE'
-          gradle.projectsEvaluated {
-              rootProject.allprojects {
-                  tasks.configureEach {
-                      if (name.startsWith("lintVitalAnalyze")) {
-                          enabled = false
-                      }
+          if [ ! -f android/build.gradle.kts ]; then
+            echo "Generated Android Kotlin Gradle file not found"
+            exit 1
+          fi
+          cat >> android/build.gradle.kts <<'KOTLIN'
+
+          // Work around the release lint parser crash in Android plugin modules.
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVitalAnalyze")) {
+                      enabled = false
                   }
               }
           }
-          GRADLE
-          GRADLE_OPTS="${GRADLE_OPTS:-} -I $RUNNER_TEMP/disable-release-lint.gradle" flutter build apk --release
+          KOTLIN
+
+      - name: Build release APK
+        run: flutter build apk --release
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
