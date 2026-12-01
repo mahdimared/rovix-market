@@ -282,9 +282,29 @@ class _RovixHomeState extends State<RovixHome> {
       const SizedBox(height: 8),
       Center(child: Text(user?.email ?? 'زائر ROVIX', style: const TextStyle(color: Colors.white70))),
       const SizedBox(height: 22),
-      if (user == null)
-        FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+      if (user == null) ...[
+        SizedBox(
+          height: 54,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+            onPressed: () async {
+              final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RovixAuthScreen()));
+              if (result == true && mounted) {
+                setState(() {});
+                _loadProductsFromSupabase();
+              }
+            },
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('إنشاء حساب جديد', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: gold,
+            side: const BorderSide(color: gold),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
           onPressed: () async {
             final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const RovixAuthScreen()));
             if (result == true && mounted) {
@@ -293,9 +313,9 @@ class _RovixHomeState extends State<RovixHome> {
             }
           },
           icon: const Icon(Icons.login),
-          label: const Text('تسجيل الدخول / إنشاء حساب'),
-        )
-      else
+          label: const Text('تسجيل الدخول'),
+        ),
+      ] else
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold)),
           onPressed: () async {
