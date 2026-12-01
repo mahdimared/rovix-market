@@ -62,6 +62,7 @@ class _RovixHomeState extends State<RovixHome> {
   final Set<int> cart = {};
   final Set<int> favourites = {};
   bool _checkingOut = false;
+  Future<List<Map<String, dynamic>>>? _ordersFuture;
   List<Product> _activeProducts = products;
   bool _usingDemoProducts = true;
   final categories = const ['الكل', 'أحذية', 'ملابس كاجوال', 'ملابس رسمية', 'جاكيتات', 'إكسسوارات'];
@@ -160,6 +161,7 @@ class _RovixHomeState extends State<RovixHome> {
     if (tab == 3) return _account();
     if (tab == 4) return _seller();
     if (tab == 5) return _cart();
+    if (tab == 6) return _orders();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -315,6 +317,100 @@ class _RovixHomeState extends State<RovixHome> {
     ]);
   }
 
+  Widget _orders() {
+    final user = RovixBackend.instance.currentUser;
+    if (user == null) {
+      return const Center(child: Text('سجّل الدخول لعرض طلباتك'));
+    }
+    _ordersFuture ??= RovixBackend.instance.getMyOrders();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _ordersFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: gold));
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('تعذر تحميل الطلبات: ${snapshot.error}', textAlign: TextAlign.center),
+            ),
+          );
+        }
+        final orders = snapshot.data ?? [];
+        if (orders.isEmpty) {
+          return const Center(child: Text('لا توجد طلبات حتى الآن'));
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('طلباتي', style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            ...orders.map((order) {
+              final status = (order['status'] ?? '').toString();
+              final id = (order['id'] ?? '').toString();
+              final total = (order['total_amount'] as num?)?.round() ?? 0;
+              final canCancel = status == 'pending';
+              return Card(
+                color: panel,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('طلب رقم: $id', style: const TextStyle(color: cream, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Text('المجموع: ${money(total)}'),
+                      Text('الحالة: $status', style: const TextStyle(color: gold)),
+                      if (canCancel) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold)),
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  backgroundColor: panel,
+                                  title: const Text('إلغاء الطلب'),
+                                  content: const Text('هل تريد إلغاء هذا الطلب وإعادة الكمية إلى المخزون؟'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('رجوع')),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+                                      onPressed: () => Navigator.pop(dialogContext, true),
+                                      child: const Text('إلغاء الطلب'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm != true) return;
+                              try {
+                                await RovixBackend.instance.cancelOrder(id);
+                                if (!mounted) return;
+                                setState(() => _ordersFuture = RovixBackend.instance.getMyOrders());
+                                _message('تم إلغاء الطلب وإعادة الكمية للمخزون');
+                              } catch (e) {
+                                if (mounted) _message('تعذر إلغاء الطلب: $e');
+                              }
+                            },
+                            icon: const Icon(Icons.cancel_outlined),
+                            label: const Text('إلغاء الطلب'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _account() {
     final user = RovixBackend.instance.currentUser;
     return ListView(padding: const EdgeInsets.all(18), children: [
@@ -368,7 +464,7 @@ class _RovixHomeState extends State<RovixHome> {
           icon: const Icon(Icons.logout),
           label: const Text('تسجيل الخروج'),
         ),
-      _tile(Icons.receipt_long, 'طلباتي', () => _message('سيتم تفعيل الطلبات بعد استكمال نظام الطلبات.')),
+      _tile(Icons.receipt_long, 'طلباتي', () => setState(() { tab = 6; _ordersFuture = RovixBackend.instance.getMyOrders(); })),
       _tile(Icons.favorite_border, 'المفضلة', () => setState(() => tab = 2)),
       _tile(Icons.location_on_outlined, 'العناوين', () => _message('سيتم تفعيل العناوين لاحقاً.')),
       _tile(Icons.storefront_outlined, 'لوحة التاجر', () => setState(() => tab = 4)),
