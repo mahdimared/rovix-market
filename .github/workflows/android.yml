@@ -30,14 +30,10 @@ jobs:
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="512dp" android:height="512dp"
               android:viewportWidth="512" android:viewportHeight="512">
-              <path android:fillColor="#080808" android:pathData="M64,0 L448,0 Q512,0 512,64 L512,448 Q512,512 448,512 L64,512 Q0,512 0,448 L0,64 Q0,0 64,0 Z"/>
-              <path android:strokeColor="#D9B66B" android:strokeWidth="8" android:fillColor="#00000000" android:pathData="M78,256 A178,178 0,1 0,434 256 A178,178 0,1 0,78 256"/>
-              <path android:strokeColor="#F0CD7A" android:strokeWidth="19" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M174,185 L174,145 Q174,91 230,91 Q286,91 286,145 L286,185"/>
-              <path android:fillColor="#D9B66B" android:pathData="M125,173 L337,173 Q355,173 355,192 L355,330 Q355,350 335,350 L125,350 Q105,350 105,330 L105,192 Q105,173 125,173 Z"/>
-              <path android:fillColor="#080808" android:pathData="M142,195 L318,195 L318,326 L142,326 Z"/>
-              <path android:fillColor="#F0CD7A" android:pathData="M173,224 L268,224 Q319,224 319,269 Q319,305 283,316 L339,345 L286,345 L231,310 L194,345 L146,345 L222,267 L173,267 Z M231,267 L270,267 Q286,267 286,252 Q286,239 270,239 L231,239 Z"/>
-              <path android:fillColor="#D9B66B" android:pathData="M342,322 L382,322 L382,334 L342,334 Z M342,342 L382,342 L382,354 L342,354 Z"/>
-              <path android:strokeColor="#F0CD7A" android:strokeWidth="8" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M88,414 Q256,462 424,414"/>
+              <path android:fillColor="#080808" android:pathData="M0,0h512v512h-512z"/>
+              <path android:strokeColor="#D9A94F" android:strokeWidth="8" android:fillColor="#00000000" android:pathData="M34,34h444v444h-444z"/>
+              <path android:fillColor="#F2C66D" android:pathData="M126,112 L286,112 C374,112 411,158 411,222 C411,276 381,310 331,326 L414,412 L326,412 L251,332 L205,332 L205,412 L126,412 Z M205,184 L205,263 L280,263 C316,263 337,250 337,223 C337,196 316,184 280,184 Z"/>
+              <path android:strokeColor="#080808" android:strokeWidth="20" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M86,342 Q205,244 426,164"/>
           </vector>
           EOF
           sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@drawable/rovix_icon"#' android/app/src/main/AndroidManifest.xml
