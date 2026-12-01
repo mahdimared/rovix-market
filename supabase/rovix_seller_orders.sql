@@ -17,7 +17,8 @@ returns table (
   order_created_at timestamptz,
   product_name text,
   quantity integer,
-  unit_price numeric
+  unit_price numeric,
+  commission_rate numeric
 )
 language sql
 stable
@@ -30,7 +31,8 @@ as $$
     o.created_at,
     p.name::text,
     oi.quantity,
-    oi.unit_price
+    oi.unit_price,
+    oi.commission_rate
   from public.order_items oi
   join public.orders o on o.id = oi.order_id
   join public.products p on p.id = oi.product_id
