@@ -341,11 +341,22 @@ class _RovixHomeState extends State<RovixHome> {
   Widget _seller() => ListView(padding: const EdgeInsets.all(18), children: [
     const Text('لوحة التاجر', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold)),
     const SizedBox(height: 14),
+    Card(color: panel, child: ListTile(
+      leading: const Icon(Icons.add_box_outlined, color: gold),
+      title: const Text('إضافة منتج'),
+      subtitle: const Text('أضف منتجاً جديداً إلى متجرك'),
+      trailing: const Icon(Icons.chevron_left, color: gold),
+      onTap: () async {
+        final added = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const AddProductScreen()));
+        if (added == true && mounted) {
+          await _loadProductsFromSupabase();
+          _message('تمت إضافة المنتج بنجاح');
+        }
+      },
+    )),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.inventory_2, color: gold), title: Text('إدارة المنتجات'), subtitle: Text('إضافة المنتجات وتعديلها'))),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.shopping_bag, color: gold), title: Text('الطلبات'), subtitle: Text('متابعة طلبات الزبائن'))),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.analytics, color: gold), title: Text('المبيعات والعمولة'), subtitle: Text('العمولة المستهدفة للمنصة 10%'))),
-    const SizedBox(height: 12),
-    const Text('هذه واجهة توضيحية؛ يلزم ربط قاعدة بيانات لتفعيل حسابات التجار والمنتجات والطلبات.', style: TextStyle(color: Colors.white60)),
   ]);
 
   Widget _tile(IconData icon, String title, VoidCallback action) => Card(color: panel, child: ListTile(
@@ -363,4 +374,144 @@ class _RovixHomeState extends State<RovixHome> {
   ));
 
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+}
+
+
+class AddProductScreen extends StatefulWidget {
+  const AddProductScreen({super.key});
+
+  @override
+  State<AddProductScreen> createState() => _AddProductScreenState();
+}
+
+class _AddProductScreenState extends State<AddProductScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _description = TextEditingController();
+  final _price = TextEditingController();
+  final _stock = TextEditingController(text: '1');
+  final _imageUrl = TextEditingController();
+  List<Map<String, dynamic>> _categories = [];
+  String? _categoryId;
+  bool _loadingCategories = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final rows = await RovixBackend.instance.getCategories();
+      if (!mounted) return;
+      setState(() {
+        _categories = rows;
+        if (rows.isNotEmpty) _categoryId = rows.first['id'].toString();
+        _loadingCategories = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingCategories = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحميل الأقسام: $e')));
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_categoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا توجد أقسام متاحة حالياً')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await RovixBackend.instance.addProduct(
+        name: _name.text,
+        description: _description.text,
+        price: num.parse(_price.text),
+        stock: int.parse(_stock.text),
+        categoryId: _categoryId!,
+        imageUrl: _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('لم تتم إضافة المنتج: $e')));
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _price.dispose();
+    _stock.dispose();
+    _imageUrl.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _decoration(String label, IconData icon) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, color: gold),
+    filled: true,
+    fillColor: panel,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide(color: gold.withOpacity(.3)),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('إضافة منتج'), foregroundColor: gold, backgroundColor: black),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            TextFormField(controller: _name, decoration: _decoration('اسم المنتج', Icons.shopping_bag_outlined), validator: (v) => v == null || v.trim().isEmpty ? 'اكتب اسم المنتج' : null),
+            const SizedBox(height: 13),
+            TextFormField(controller: _description, maxLines: 3, decoration: _decoration('وصف المنتج', Icons.description_outlined), validator: (v) => v == null || v.trim().isEmpty ? 'اكتب وصف المنتج' : null),
+            const SizedBox(height: 13),
+            TextFormField(controller: _price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: _decoration('السعر بالدينار العراقي', Icons.payments_outlined), validator: (v) { final n = num.tryParse(v ?? ''); return n == null || n <= 0 ? 'أدخل سعراً صحيحاً' : null; }),
+            const SizedBox(height: 13),
+            TextFormField(controller: _stock, keyboardType: TextInputType.number, decoration: _decoration('الكمية المتوفرة', Icons.inventory_2_outlined), validator: (v) { final n = int.tryParse(v ?? ''); return n == null || n < 0 ? 'أدخل كمية صحيحة' : null; }),
+            const SizedBox(height: 13),
+            if (_loadingCategories)
+              const Center(child: CircularProgressIndicator(color: gold))
+            else if (_categories.isEmpty)
+              const Text('لم يتم العثور على أقسام. تحقق من اتصال قاعدة البيانات.'),
+            if (!_loadingCategories && _categories.isNotEmpty)
+              DropdownButtonFormField<String>(
+                value: _categoryId,
+                decoration: _decoration('القسم', Icons.category_outlined),
+                dropdownColor: panel,
+                items: _categories.map((row) => DropdownMenuItem<String>(
+                  value: row['id'].toString(),
+                  child: Text((row['name'] ?? 'قسم').toString()),
+                )).toList(),
+                onChanged: (value) => setState(() => _categoryId = value),
+                validator: (v) => v == null ? 'اختر القسم' : null,
+              ),
+            const SizedBox(height: 13),
+            TextFormField(controller: _imageUrl, keyboardType: TextInputType.url, decoration: _decoration('رابط صورة المنتج (اختياري)', Icons.image_outlined)),
+            const SizedBox(height: 22),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+                onPressed: _saving || _loadingCategories || _categories.isEmpty ? null : _save,
+                child: _saving ? const CircularProgressIndicator(color: black) : const Text('حفظ المنتج', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
