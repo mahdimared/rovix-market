@@ -610,7 +610,19 @@ class _RovixHomeState extends State<RovixHome> {
         ),
       ),
     ),
-    const Card(color: panel, child: ListTile(leading: Icon(Icons.analytics, color: gold), title: Text('المبيعات والعمولة'), subtitle: Text('العمولة المستهدفة للمنصة 10%'))),
+    Card(
+      color: panel,
+      child: ListTile(
+        leading: const Icon(Icons.analytics, color: gold),
+        title: const Text('المبيعات والعمولة'),
+        subtitle: const Text('ملخص قيمة الطلبات وعمولة المنصة'),
+        trailing: const Icon(Icons.chevron_left, color: gold),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SellerStatsScreen()),
+        ),
+      ),
+    ),
     ]);
   }
 
@@ -631,6 +643,96 @@ class _RovixHomeState extends State<RovixHome> {
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
+
+class SellerStatsScreen extends StatefulWidget {
+  const SellerStatsScreen({super.key});
+
+  @override
+  State<SellerStatsScreen> createState() => _SellerStatsScreenState();
+}
+
+class _SellerStatsScreenState extends State<SellerStatsScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = RovixBackend.instance.getSellerOrders();
+  }
+
+  String _money(num value) => '${value.round()} د.ع';
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('المبيعات والعمولة'),
+        foregroundColor: gold,
+        backgroundColor: black,
+        actions: [
+          IconButton(
+            onPressed: () => setState(() => _future = RovixBackend.instance.getSellerOrders()),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: gold));
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('تعذر تحميل الملخص. شغّل ملف طلبات التاجر في Supabase أولاً.\n${snapshot.error}', textAlign: TextAlign.center),
+              ),
+            );
+          }
+          final rows = snapshot.data ?? [];
+          final validRows = rows.where((row) => row['order_status'] != 'cancelled').toList();
+          num total = 0;
+          num commission = 0;
+          final orderIds = <String>{};
+          for (final row in validRows) {
+            final quantity = (row['quantity'] as num?) ?? 0;
+            final unitPrice = (row['unit_price'] as num?) ?? 0;
+            final rate = (row['commission_rate'] as num?) ?? 0;
+            final lineTotal = quantity * unitPrice;
+            total += lineTotal;
+            commission += lineTotal * rate / 100;
+            orderIds.add((row['order_id'] ?? '').toString());
+          }
+          return ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              _statCard('عدد الطلبات غير الملغاة', orderIds.length.toString(), Icons.receipt_long),
+              _statCard('قيمة المنتجات المطلوبة', _money(total), Icons.shopping_bag_outlined),
+              _statCard('عمولة ROVIX المسجلة (حسب نسبة كل منتج)', _money(commission), Icons.percent),
+              const SizedBox(height: 14),
+              const Text(
+                'تنبيه: هذه أرقام الطلبات المسجلة غير الملغاة، وليست دليلاً على استلام المبالغ أو إتمام الدفع. لا توجد بوابة دفع إلكتروني مفعّلة حالياً.',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _statCard(String title, String value, IconData icon) => Card(
+    color: panel,
+    child: ListTile(
+      leading: Icon(icon, color: gold, size: 30),
+      title: Text(title, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+      subtitle: Text(value, style: const TextStyle(color: gold, fontSize: 22, fontWeight: FontWeight.bold)),
+    ),
+  );
+}
 
 class SellerOrdersScreen extends StatefulWidget {
   const SellerOrdersScreen({super.key});
