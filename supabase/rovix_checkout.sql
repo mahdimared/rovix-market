@@ -23,6 +23,24 @@ begin
     raise exception 'السلة فارغة';
   end if;
 
+  if exists (
+    select 1 from jsonb_to_recordset(p_items) as i(product_id uuid, quantity integer)
+    where i.product_id is null or i.quantity is null or i.quantity < 1
+  ) then
+    raise exception 'بيانات المنتجات أو الكميات غير صحيحة';
+  end if;
+
+  if (
+    select count(distinct i.product_id)
+    from jsonb_to_recordset(p_items) as i(product_id uuid, quantity integer)
+  ) <> (
+    select count(distinct p.id)
+    from jsonb_to_recordset(p_items) as i(product_id uuid, quantity integer)
+    join public.products p on p.id = i.product_id and p.is_active = true
+  ) then
+    raise exception 'يوجد منتج غير متاح في السلة';
+  end if;
+
   -- Validate the customer profile before creating the order.
   if not exists (select 1 from public.profiles where id = v_customer) then
     raise exception 'ملف حساب الزبون غير موجود';
@@ -31,17 +49,17 @@ begin
   -- Lock each product row, validate stock, and calculate the trusted total
   -- from database prices (never from prices supplied by the phone).
   for v_item in
-    select p.id, p.seller_id, p.price, sum(i.quantity)::integer as quantity
-    from jsonb_to_recordset(p_items) as i(product_id uuid, quantity integer)
-    join public.products p on p.id = i.product_id
+    select p.id, p.seller_id, p.price, i.quantity
+    from public.products p
+    join (
+      select product_id, sum(quantity)::integer as quantity
+      from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer)
+      group by product_id
+    ) i on i.product_id = p.id
     where p.is_active = true
-    group by p.id, p.seller_id, p.price
     order by p.id
     for update of p
   loop
-    if v_item.quantity is null or v_item.quantity < 1 then
-      raise exception 'كمية المنتج غير صحيحة';
-    end if;
     if (select stock from public.products where id = v_item.id) < v_item.quantity then
       raise exception 'الكمية المتوفرة لا تكفي للمنتج: %', v_item.id;
     end if;
@@ -57,11 +75,14 @@ begin
   returning id into v_order_id;
 
   for v_item in
-    select p.id, p.seller_id, p.price, sum(i.quantity)::integer as quantity
-    from jsonb_to_recordset(p_items) as i(product_id uuid, quantity integer)
-    join public.products p on p.id = i.product_id
+    select p.id, p.seller_id, p.price, i.quantity
+    from public.products p
+    join (
+      select product_id, sum(quantity)::integer as quantity
+      from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer)
+      group by product_id
+    ) i on i.product_id = p.id
     where p.is_active = true
-    group by p.id, p.seller_id, p.price
     order by p.id
   loop
     insert into public.order_items
