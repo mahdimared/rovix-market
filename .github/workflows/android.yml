@@ -44,15 +44,10 @@ jobs:
         run: flutter pub get
       - name: Disable crashing release lint task in all Android modules
         run: |
-          if [ ! -f android/build.gradle ]; then
-            echo "Android root Gradle file not found"
-            exit 1
-          fi
-          cat >> android/build.gradle <<'GRADLE'
-          
-          // Work around the Android lint parser crash in dependency modules.
-          subprojects {
-              tasks.configureEach {
+          mkdir -p "$GRADLE_USER_HOME/init.d"
+          cat > "$GRADLE_USER_HOME/init.d/disable-release-lint.gradle" <<'GRADLE'
+          gradle.beforeProject { project ->
+              project.tasks.configureEach {
                   if (name.startsWith("lintVitalAnalyze")) {
                       enabled = false
                   }
