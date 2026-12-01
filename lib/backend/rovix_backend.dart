@@ -139,6 +139,15 @@ class RovixBackend {
     );
   }
 
+  Future<List<Map<String, dynamic>>> getSellerOrders() async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('يجب تسجيل الدخول أولاً');
+    }
+    final rows = await client.rpc('get_rovix_seller_orders');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   Future<List<Map<String, dynamic>>> getMyProducts() async {
     final user = currentUser;
     if (user == null) {
