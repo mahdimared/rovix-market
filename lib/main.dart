@@ -748,13 +748,18 @@ class _RovixHomeState extends State<RovixHome> {
 
   Widget _account() {
     final user = RovixBackend.instance.currentUser;
+    final metadata = user?.userMetadata ?? <String, dynamic>{};
+    final displayName = (metadata['full_name'] ?? '').toString().trim();
+    final phone = (metadata['phone'] ?? '').toString().trim();
     return ListView(padding: const EdgeInsets.all(18), children: [
       const SizedBox(height: 18),
       const CircleAvatar(radius: 43, backgroundColor: panel, child: Icon(Icons.person, color: gold, size: 48)),
       const SizedBox(height: 12),
       const Center(child: Text('حسابي', style: TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.bold))),
       const SizedBox(height: 8),
-      Center(child: Text(user?.email ?? 'زائر ROVIX', style: const TextStyle(color: Colors.white70))),
+      Center(child: Text(displayName.isEmpty ? (user?.email ?? 'زائر ROVIX') : displayName, style: const TextStyle(color: cream, fontSize: 17, fontWeight: FontWeight.bold))),
+      if (user?.email != null) Center(child: Text(user!.email!, style: const TextStyle(color: Colors.white70))),
+      if (phone.isNotEmpty) Center(child: Text(phone, style: const TextStyle(color: Colors.white54, fontSize: 12))),
       const SizedBox(height: 22),
       if (user == null) ...[
         SizedBox(
