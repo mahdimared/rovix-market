@@ -34,9 +34,10 @@ class RovixApp extends StatelessWidget {
 }
 
 class Product {
-  const Product(this.name, this.category, this.price, this.oldPrice, this.image, this.rating);
+  const Product(this.name, this.category, this.price, this.oldPrice, this.image, this.rating, {this.id});
   final String name, category, image, rating;
   final int price, oldPrice;
+  final String? id;
 }
 
 const products = <Product>[
@@ -60,6 +61,7 @@ class _RovixHomeState extends State<RovixHome> {
   String search = '';
   final Set<int> cart = {};
   final Set<int> favourites = {};
+  bool _checkingOut = false;
   List<Product> _activeProducts = products;
   bool _usingDemoProducts = true;
   final categories = const ['الكل', 'أحذية', 'ملابس كاجوال', 'ملابس رسمية', 'جاكيتات', 'إكسسوارات'];
@@ -97,6 +99,7 @@ class _RovixHomeState extends State<RovixHome> {
           price,
           (row['image_url'] ?? '').toString(),
           'جديد',
+          id: row['id']?.toString(),
         );
       }).toList();
       if (!mounted) return;
@@ -265,6 +268,31 @@ class _RovixHomeState extends State<RovixHome> {
     ))),
   ]);
 
+  Future<void> _checkout() async {
+    if (RovixBackend.instance.currentUser == null) {
+      _message('سجّل الدخول بحساب زبون أولاً لإتمام الطلب.');
+      return;
+    }
+    try {
+      final items = cart.map((index) {
+        final product = _activeProducts[index];
+        if (product.id == null) {
+          throw StateError('بعض المنتجات المعروضة تجريبية. حدّث قائمة المنتجات وحاول مجدداً.');
+        }
+        return {'product_id': product.id, 'quantity': 1};
+      }).toList();
+      setState(() => _checkingOut = true);
+      final orderId = await RovixBackend.instance.createOrder(items);
+      if (!mounted) return;
+      setState(() => cart.clear());
+      _message('تم تسجيل طلبك بنجاح. رقم الطلب: $orderId');
+    } catch (e) {
+      if (mounted) _message('تعذر إتمام الطلب: $e');
+    } finally {
+      if (mounted) setState(() => _checkingOut = false);
+    }
+  }
+
   Widget _cart() {
     final total = cart.fold<int>(0, (sum, id) => sum + _activeProducts[id].price);
     return ListView(padding: const EdgeInsets.all(16), children: [
@@ -279,8 +307,10 @@ class _RovixHomeState extends State<RovixHome> {
       ListTile(title: const Text('المجموع'), trailing: Text(money(total), style: const TextStyle(color: gold, fontWeight: FontWeight.bold))),
       FilledButton(
         style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-        onPressed: cart.isEmpty ? null : () => _message('الطلبات والدفع غير مفعّلين في النسخة التجريبية بعد.'),
-        child: const Text('إتمام الطلب'),
+        onPressed: cart.isEmpty || _checkingOut ? null : _checkout,
+        child: _checkingOut
+            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: black))
+            : const Text('إتمام الطلب'),
       ),
     ]);
   }
