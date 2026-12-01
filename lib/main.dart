@@ -670,6 +670,19 @@ class _RovixHomeState extends State<RovixHome> {
               final status = (order['status'] ?? '').toString();
               final id = (order['id'] ?? '').toString();
               final total = (order['total_amount'] as num?)?.round() ?? 0;
+              final createdAt = DateTime.tryParse((order['created_at'] ?? '').toString())?.toLocal();
+              final dateLabel = createdAt == null
+                  ? ''
+                  : '${createdAt.year}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.day.toString().padLeft(2, '0')}';
+              final statusLabel = switch (status) {
+                'pending' => 'بانتظار المعالجة',
+                'confirmed' => 'تم التأكيد',
+                'processing' => 'قيد التجهيز',
+                'shipped' => 'تم الشحن',
+                'delivered' => 'تم التسليم',
+                'cancelled' => 'ملغي',
+                _ => status.isEmpty ? 'غير محدد' : status,
+              };
               final canCancel = status == 'pending';
               return Card(
                 color: panel,
@@ -681,7 +694,9 @@ class _RovixHomeState extends State<RovixHome> {
                       Text('طلب رقم: $id', style: const TextStyle(color: cream, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
                       Text('المجموع: ${money(total)}'),
-                      Text('الحالة: $status', style: const TextStyle(color: gold)),
+                      Text('الحالة: $statusLabel', style: const TextStyle(color: gold)),
+                      if (dateLabel.isNotEmpty)
+                        Text('تاريخ الطلب: $dateLabel', style: const TextStyle(color: Colors.white54, fontSize: 12)),
                       if (canCancel) ...[
                         const SizedBox(height: 8),
                         Align(
