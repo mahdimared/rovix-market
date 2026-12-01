@@ -579,7 +579,22 @@ class _RovixHomeState extends State<RovixHome> {
         }
       },
     )),
-    const Card(color: panel, child: ListTile(leading: Icon(Icons.inventory_2, color: gold), title: Text('إدارة المنتجات'), subtitle: Text('إضافة المنتجات وتعديلها'))),
+    Card(
+      color: panel,
+      child: ListTile(
+        leading: const Icon(Icons.inventory_2, color: gold),
+        title: const Text('إدارة المنتجات'),
+        subtitle: const Text('عرض منتجات متجرك وتعديلها'),
+        trailing: const Icon(Icons.chevron_left, color: gold),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SellerProductsScreen()),
+          );
+          if (mounted) _loadProductsFromSupabase();
+        },
+      ),
+    ),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.shopping_bag, color: gold), title: Text('الطلبات'), subtitle: Text('متابعة طلبات الزبائن'))),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.analytics, color: gold), title: Text('المبيعات والعمولة'), subtitle: Text('العمولة المستهدفة للمنصة 10%'))),
     ]);
@@ -603,8 +618,112 @@ class _RovixHomeState extends State<RovixHome> {
 }
 
 
+class SellerProductsScreen extends StatefulWidget {
+  const SellerProductsScreen({super.key});
+
+  @override
+  State<SellerProductsScreen> createState() => _SellerProductsScreenState();
+}
+
+class _SellerProductsScreenState extends State<SellerProductsScreen> {
+  late Future<List<Map<String, dynamic>>> _productsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _productsFuture = RovixBackend.instance.getMyProducts();
+  }
+
+  void _reload() {
+    setState(() => _productsFuture = RovixBackend.instance.getMyProducts());
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('إدارة المنتجات'),
+        foregroundColor: gold,
+        backgroundColor: black,
+        actions: [IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))],
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _productsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: gold));
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('تعذر تحميل منتجاتك: ${snapshot.error}', textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(onPressed: _reload, child: const Text('إعادة المحاولة')),
+                  ],
+                ),
+              ),
+            );
+          }
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) {
+            return const Center(child: Text('لم تضف منتجات إلى متجرك بعد'));
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(14),
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final product = rows[index];
+              final price = (product['price'] as num?)?.round() ?? 0;
+              return Card(
+                color: panel,
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: black,
+                    child: Icon(Icons.inventory_2_outlined, color: gold),
+                  ),
+                  title: Text((product['name'] ?? '').toString()),
+                  subtitle: Text('${price.toString()} د.ع • المخزون: ${product['stock'] ?? 0}'),
+                  trailing: const Icon(Icons.edit_outlined, color: gold),
+                  onTap: () async {
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AddProductScreen(product: product),
+                      ),
+                    );
+                    if (changed == true && mounted) _reload();
+                  },
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: gold,
+        foregroundColor: black,
+        onPressed: () async {
+          final added = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(builder: (_) => const AddProductScreen()),
+          );
+          if (added == true && mounted) _reload();
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('إضافة منتج'),
+      ),
+    ),
+  );
+}
+
 class AddProductScreen extends StatefulWidget {
-  const AddProductScreen({super.key});
+  final Map<String, dynamic>? product;
+  const AddProductScreen({super.key, this.product});
 
   @override
   State<AddProductScreen> createState() => _AddProductScreenState();
@@ -625,6 +744,15 @@ class _AddProductScreenState extends State<AddProductScreen> {
   @override
   void initState() {
     super.initState();
+    final product = widget.product;
+    if (product != null) {
+      _name.text = (product['name'] ?? '').toString();
+      _description.text = (product['description'] ?? '').toString();
+      _price.text = (product['price'] ?? '').toString();
+      _stock.text = (product['stock'] ?? 0).toString();
+      _imageUrl.text = (product['image_url'] ?? '').toString();
+      _categoryId = product['category_id']?.toString();
+    }
     _loadCategories();
   }
 
@@ -634,7 +762,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
       if (!mounted) return;
       setState(() {
         _categories = rows;
-        if (rows.isNotEmpty) _categoryId = rows.first['id'].toString();
+        if (_categoryId == null && rows.isNotEmpty) {
+          _categoryId = rows.first['id'].toString();
+        }
         _loadingCategories = false;
       });
     } catch (e) {
@@ -652,14 +782,27 @@ class _AddProductScreenState extends State<AddProductScreen> {
     }
     setState(() => _saving = true);
     try {
-      await RovixBackend.instance.addProduct(
-        name: _name.text,
-        description: _description.text,
-        price: num.parse(_price.text),
-        stock: int.parse(_stock.text),
-        categoryId: _categoryId!,
-        imageUrl: _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
-      );
+      final imageUrl = _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim();
+      if (widget.product == null) {
+        await RovixBackend.instance.addProduct(
+          name: _name.text,
+          description: _description.text,
+          price: num.parse(_price.text),
+          stock: int.parse(_stock.text),
+          categoryId: _categoryId!,
+          imageUrl: imageUrl,
+        );
+      } else {
+        await RovixBackend.instance.updateProduct(
+          productId: widget.product!['id'].toString(),
+          name: _name.text,
+          description: _description.text,
+          price: num.parse(_price.text),
+          stock: int.parse(_stock.text),
+          categoryId: _categoryId!,
+          imageUrl: imageUrl,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -694,7 +837,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text('إضافة منتج'), foregroundColor: gold, backgroundColor: black),
+      appBar: AppBar(title: Text(widget.product == null ? 'إضافة منتج' : 'تعديل المنتج'), foregroundColor: gold, backgroundColor: black),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -732,7 +875,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
               child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
                 onPressed: _saving || _loadingCategories || _categories.isEmpty ? null : _save,
-                child: _saving ? const CircularProgressIndicator(color: black) : const Text('حفظ المنتج', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: _saving
+                    ? const CircularProgressIndicator(color: black)
+                    : Text(widget.product == null ? 'حفظ المنتج' : 'حفظ التعديلات', style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
           ],
