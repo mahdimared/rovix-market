@@ -1,4 +1,12 @@
 -- ROVIX: return only the current seller's order line items.
+
+-- Let each seller read their own products, including inactive listings.
+drop policy if exists "Sellers can view own products" on public.products;
+create policy "Sellers can view own products"
+on public.products for select
+to authenticated
+using (seller_id = auth.uid());
+
 -- Run once in the Supabase SQL Editor after reviewing.
 -- Customer contact details and other sellers' line items are intentionally excluded.
 
