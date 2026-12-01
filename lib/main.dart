@@ -40,15 +40,6 @@ class Product {
   final String? id;
 }
 
-const products = <Product>[
-  Product('هودي رجالي عصري', 'ملابس كاجوال', 25000, 29000, 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=800', '4.8'),
-  Product('حذاء رياضي أسود', 'أحذية', 32000, 38000, 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800', '4.9'),
-  Product('قميص رجالي كلاسيكي', 'ملابس رسمية', 18000, 22000, 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=800', '4.7'),
-  Product('ساعة رجالية أنيقة', 'إكسسوارات', 45000, 52000, 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800', '4.9'),
-  Product('جاكيت شتوي', 'جاكيتات', 40000, 46000, 'https://images.unsplash.com/photo-1544923246-77307dd654cb?w=800', '4.6'),
-  Product('تيشيرت أسود', 'ملابس كاجوال', 20000, 25000, 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800', '4.8'),
-];
-
 class RovixHome extends StatefulWidget {
   const RovixHome({super.key});
   @override
@@ -63,25 +54,47 @@ class _RovixHomeState extends State<RovixHome> {
   final Set<int> favourites = {};
   bool _checkingOut = false;
   Future<List<Map<String, dynamic>>>? _ordersFuture;
-  List<Product> _activeProducts = products;
-  bool _usingDemoProducts = true;
-  final categories = const ['الكل', 'أحذية', 'ملابس كاجوال', 'ملابس رسمية', 'جاكيتات', 'إكسسوارات'];
+  List<Product> _activeProducts = [];
+  List<String> categories = ['الكل'];
+  bool _loadingProducts = true;
+  String? _productsError;
   String money(int value) => value.toString() + ' د.ع';
 
   @override
   void initState() {
     super.initState();
     _loadProductsFromSupabase();
+    _loadCategoriesFromSupabase();
+  }
+
+  Future<void> _loadCategoriesFromSupabase() async {
+    try {
+      final rows = await RovixBackend.instance.getCategories();
+      if (!mounted) return;
+      setState(() {
+        categories = ['الكل', ...rows
+            .map((row) => (row['name'] ?? '').toString())
+            .where((name) => name.isNotEmpty)];
+      });
+    } catch (error) {
+      debugPrint('ROVIX categories could not be loaded: $error');
+    }
   }
 
   Future<void> _loadProductsFromSupabase() async {
+    if (mounted) {
+      setState(() {
+        _loadingProducts = true;
+        _productsError = null;
+      });
+    }
     try {
       final rows = await RovixBackend.instance.getProducts();
       if (rows.isEmpty) {
         if (!mounted) return;
         setState(() {
           _activeProducts = [];
-          _usingDemoProducts = false;
+          _loadingProducts = false;
           cart.clear();
           favourites.clear();
         });
@@ -106,7 +119,7 @@ class _RovixHomeState extends State<RovixHome> {
       if (!mounted) return;
       setState(() {
         _activeProducts = loaded;
-        _usingDemoProducts = false;
+        _loadingProducts = false;
         // Product list indices can change after a refresh; clear index-based
         // local selections so cart/favourites never point at the wrong item.
         cart.clear();
@@ -114,6 +127,11 @@ class _RovixHomeState extends State<RovixHome> {
       });
     } catch (error) {
       debugPrint('ROVIX products could not be loaded: $error');
+      if (!mounted) return;
+      setState(() {
+        _loadingProducts = false;
+        _productsError = error.toString();
+      });
     }
   }
 
@@ -211,13 +229,35 @@ class _RovixHomeState extends State<RovixHome> {
         const SizedBox(height: 18),
         Text(tab == 2 ? 'المفضلة' : 'أحدث المنتجات', style: const TextStyle(color: cream, fontSize: 19, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        if (items.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا توجد منتجات هنا حالياً'))),
-        GridView.builder(
+        if (_loadingProducts && _activeProducts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(35),
+            child: Center(child: CircularProgressIndicator(color: gold)),
+          )
+        else if (_productsError != null && _activeProducts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(children: [
+              const Text('تعذر تحميل المنتجات. تحقق من اتصال الإنترنت ثم أعد المحاولة.', textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: _loadProductsFromSupabase,
+                child: const Text('إعادة المحاولة'),
+              ),
+            ]),
+          )
+        else if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(30),
+            child: Center(child: Text('لا توجد منتجات في هذا القسم حالياً')),
+          ),
+        if (!_loadingProducts && _productsError == null && items.isNotEmpty)
+          GridView.builder(
           shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
           itemCount: items.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 14, childAspectRatio: .62),
-          itemBuilder: (context, i) => _product(items[i].key, items[i].value),
-        ),
+            itemBuilder: (context, i) => _product(items[i].key, items[i].value),
+          ),
       ],
     );
   }
