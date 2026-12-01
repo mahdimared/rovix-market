@@ -161,15 +161,19 @@ class _RovixHomeState extends State<RovixHome> {
         ),
         body: _body(items),
         bottomNavigationBar: NavigationBar(
-          backgroundColor: const Color(0xFF101010),
-          indicatorColor: gold.withOpacity(.18),
-          selectedIndex: tab > 3 ? 3 : tab,
-          onDestinationSelected: (v) => setState(() { tab = v; category = 'الكل'; }),
+          backgroundColor: const Color(0xFF080808),
+          indicatorColor: gold.withOpacity(.16),
+          selectedIndex: tab == 2 ? 1 : tab == 5 ? 2 : tab == 3 ? 3 : 0,
+          onDestinationSelected: (v) => setState(() {
+            tab = [0, 2, 5, 3][v];
+            category = 'الكل';
+            if (tab == 6) _ordersFuture = RovixBackend.instance.getMyOrders();
+          }),
           destinations: const [
             NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: gold), label: 'الرئيسية'),
-            NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: 'الأقسام'),
             NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite, color: gold), label: 'المفضلة'),
-            NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
+            NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), selectedIcon: Icon(Icons.shopping_cart, color: gold), label: 'السلة'),
+            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: gold), label: 'حسابي'),
           ],
         ),
       ),
@@ -293,21 +297,25 @@ class _RovixHomeState extends State<RovixHome> {
 
   Widget _category(String name, IconData icon, String image) => GestureDetector(
     onTap: () => setState(() { category = name; tab = 0; }),
-    child: Container(
-      width: 94, margin: const EdgeInsets.only(left: 10),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.38))),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(fit: StackFit.expand, children: [
-        if (image.isNotEmpty) Image.network(image, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => ColoredBox(color: panel, child: Icon(icon, color: gold, size: 32))),
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Color(0xEE050505)]))),
-        Align(alignment: Alignment.bottomCenter, child: Padding(
-          padding: const EdgeInsets.only(bottom: 9, left: 3, right: 3),
-          child: Text(name, textAlign: TextAlign.center, maxLines: 2,
-            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
-        )),
+    child: SizedBox(
+      width: 78,
+      child: Column(children: [
+        Container(
+          width: 68, height: 68,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: panel,
+            border: Border.all(color: gold, width: 1.2),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: image.isNotEmpty
+              ? Image.network(image, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Icon(icon, color: gold, size: 30))
+              : Icon(icon, color: gold, size: 30),
+        ),
+        const SizedBox(height: 6),
+        Text(name, textAlign: TextAlign.center, maxLines: 2,
+          style: const TextStyle(fontSize: 10, color: cream, fontWeight: FontWeight.w600)),
       ]),
     ),
   );
