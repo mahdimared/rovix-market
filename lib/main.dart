@@ -351,8 +351,8 @@ class _RovixHomeState extends State<RovixHome> {
           style: const TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 14))),
         Padding(padding: const EdgeInsets.all(8), child: SizedBox(height: 38, child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
-          onPressed: () => setState(() => cart[id] = (cart[id] ?? 0) + 1),
-          child: Text(cart.containsKey(id) ? 'أُضيفت للسلة ✓' : 'أضف إلى السلة', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))))),
+          onPressed: p.stock > (cart[id] ?? 0) ? () => setState(() => cart[id] = (cart[id] ?? 0) + 1) : null,
+          child: Text(p.stock <= 0 ? 'نفد المخزون' : (cart[id] ?? 0) >= p.stock ? 'اكتملت الكمية' : cart.containsKey(id) ? 'أُضيفت للسلة ✓' : 'أضف إلى السلة', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))))),
       ]),
     ),
   );
@@ -516,7 +516,7 @@ class _RovixHomeState extends State<RovixHome> {
                           ),
                           _quantityButton(
                             icon: Icons.add,
-                            onTap: () => setState(() => cart[id] = entry.value + 1),
+                            onTap: () { if (entry.value < product.stock) setState(() => cart[id] = entry.value + 1); },
                           ),
                           const Spacer(),
                           IconButton(
