@@ -595,7 +595,19 @@ class _RovixHomeState extends State<RovixHome> {
         },
       ),
     ),
-    const Card(color: panel, child: ListTile(leading: Icon(Icons.shopping_bag, color: gold), title: Text('الطلبات'), subtitle: Text('متابعة طلبات الزبائن'))),
+    Card(
+      color: panel,
+      child: ListTile(
+        leading: const Icon(Icons.shopping_bag, color: gold),
+        title: const Text('الطلبات'),
+        subtitle: const Text('متابعة المنتجات التي طلبها الزبائن'),
+        trailing: const Icon(Icons.chevron_left, color: gold),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SellerOrdersScreen()),
+        ),
+      ),
+    ),
     const Card(color: panel, child: ListTile(leading: Icon(Icons.analytics, color: gold), title: Text('المبيعات والعمولة'), subtitle: Text('العمولة المستهدفة للمنصة 10%'))),
     ]);
   }
@@ -617,6 +629,99 @@ class _RovixHomeState extends State<RovixHome> {
   void _message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
+
+class SellerOrdersScreen extends StatefulWidget {
+  const SellerOrdersScreen({super.key});
+
+  @override
+  State<SellerOrdersScreen> createState() => _SellerOrdersScreenState();
+}
+
+class _SellerOrdersScreenState extends State<SellerOrdersScreen> {
+  late Future<List<Map<String, dynamic>>> _ordersFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _ordersFuture = RovixBackend.instance.getSellerOrders();
+  }
+
+  void _reload() {
+    setState(() => _ordersFuture = RovixBackend.instance.getSellerOrders());
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('طلبات منتجات متجرك'),
+        foregroundColor: gold,
+        backgroundColor: black,
+        actions: [IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))],
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _ordersFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: gold));
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('تعذر تحميل الطلبات. تأكد من تشغيل ملف صلاحية طلبات التاجر في Supabase.', textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    Text(snapshot.error.toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    const SizedBox(height: 12),
+                    OutlinedButton(onPressed: _reload, child: const Text('إعادة المحاولة')),
+                  ],
+                ),
+              ),
+            );
+          }
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) {
+            return const Center(child: Text('لا توجد طلبات على منتجات متجرك حالياً'));
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(14),
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final order = rows[index];
+              final price = (order['unit_price'] as num?)?.round() ?? 0;
+              final date = DateTime.tryParse((order['order_created_at'] ?? '').toString());
+              final dateText = date == null
+                  ? ''
+                  : '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+              return Card(
+                color: panel,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((order['product_name'] ?? 'منتج').toString(), style: const TextStyle(color: cream, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 5),
+                      Text('الكمية: ${order['quantity'] ?? 0} • سعر الوحدة: ${price.toString()} د.ع'),
+                      Text('حالة الطلب: ${order['order_status'] ?? 'غير محدد'}'),
+                      if (dateText.isNotEmpty) Text('التاريخ: $dateText', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text('رقم الطلب: ${order['order_id'] ?? ''}', style: const TextStyle(color: Colors.white38, fontSize: 10)),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    ),
+  );
+}
 
 class SellerProductsScreen extends StatefulWidget {
   const SellerProductsScreen({super.key});
