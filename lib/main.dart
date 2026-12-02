@@ -156,10 +156,23 @@ class _RovixHomeState extends State<RovixHome> {
           leading: IconButton(icon: const Icon(Icons.menu, color: gold), onPressed: _menu),
           title: const Text('ROVIX', style: TextStyle(color: gold, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 4)),
           centerTitle: true,
-          actions: [IconButton(onPressed: () => setState(() => tab = 5), icon: Badge(
-            isLabelVisible: cart.isNotEmpty, label: Text(cart.values.fold<int>(0, (a, b) => a + b).toString()),
-            child: const Icon(Icons.shopping_bag_outlined, color: gold),
-          ))],
+          actions: [
+            IconButton(
+              tooltip: 'تحديث المتجر',
+              onPressed: () async {
+                await Future.wait([
+                  _loadProductsFromSupabase(),
+                  _loadCategoriesFromSupabase(),
+                ]);
+                if (mounted) _message('تم تحديث المنتجات والأقسام');
+              },
+              icon: const Icon(Icons.refresh, color: gold),
+            ),
+            IconButton(onPressed: () => setState(() => tab = 5), icon: Badge(
+              isLabelVisible: cart.isNotEmpty, label: Text(cart.values.fold<int>(0, (a, b) => a + b).toString()),
+              child: const Icon(Icons.shopping_bag_outlined, color: gold),
+            )),
+          ],
         ),
         body: _body(items),
         bottomNavigationBar: NavigationBar(
