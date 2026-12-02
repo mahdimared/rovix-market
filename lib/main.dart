@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend/rovix_backend.dart';
 import 'auth_screen.dart';
@@ -449,8 +450,26 @@ class _RovixHomeState extends State<RovixHome> {
       setState(() => _checkingOut = true);
       final orderId = await RovixBackend.instance.createOrder(items);
       if (!mounted) return;
+      // The order is already stored; clear the cart before opening the gateway
+      // so a failed external hand-off cannot accidentally create a duplicate order.
       setState(() => cart.clear());
-      _message('تم تسجيل طلبك بنجاح. رقم الطلب: $orderId');
+      try {
+        final paymentUrl = await RovixBackend.instance.createQiCardPayment(orderId);
+        final opened = await launchUrl(
+          Uri.parse(paymentUrl),
+          mode: LaunchMode.externalApplication,
+        );
+        if (!mounted) return;
+        if (opened) {
+          _message('تم إنشاء الطلب. أكمل الدفع في صفحة QiCard. رقم الطلب: $orderId');
+        } else {
+          _message('تم إنشاء الطلب لكن تعذر فتح صفحة الدفع. رقم الطلب: $orderId');
+        }
+      } catch (paymentError) {
+        if (mounted) {
+          _message('تم تسجيل الطلب، لكن الدفع غير متاح حالياً. رقم الطلب: $orderId');
+        }
+      }
     } catch (e) {
       if (mounted) _message('تعذر إتمام الطلب: $e');
     } finally {
