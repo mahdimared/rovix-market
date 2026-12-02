@@ -145,7 +145,7 @@ class _RovixHomeState extends State<RovixHome> {
       final p = e.value;
       return (category == 'الكل' || p.category == category) &&
         (tab != 2 || favourites.contains(e.key)) &&
-        (search.isEmpty || p.name.contains(search));
+        (search.isEmpty || p.name.contains(search) || p.description.contains(search) || p.category.contains(search));
     }).toList();
 
     return Directionality(
@@ -224,6 +224,11 @@ class _RovixHomeState extends State<RovixHome> {
           decoration: InputDecoration(
             hintText: 'ابحث عن منتج...',
             prefixIcon: const Icon(Icons.search, color: gold),
+            suffixIcon: search.isEmpty ? null : IconButton(
+              tooltip: 'مسح البحث',
+              onPressed: () => setState(() => search = ''),
+              icon: const Icon(Icons.close, color: gold),
+            ),
             filled: true, fillColor: panel,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: gold.withOpacity(.25))),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: gold.withOpacity(.25))),
