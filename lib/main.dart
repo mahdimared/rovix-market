@@ -658,19 +658,50 @@ class _RovixHomeState extends State<RovixHome> {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('تعذر تحميل الطلبات: ${snapshot.error}', textAlign: TextAlign.center),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('تعذر تحميل الطلبات: ${snapshot.error}', textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _ordersFuture = RovixBackend.instance.getMyOrders()),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('إعادة المحاولة'),
+                  ),
+                ],
+              ),
             ),
           );
         }
         final orders = snapshot.data ?? [];
-        if (orders.isEmpty) {
-          return const Center(child: Text('لا توجد طلبات حتى الآن'));
-        }
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text('طلباتي', style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
+        return RefreshIndicator(
+          color: gold,
+          backgroundColor: panel,
+          onRefresh: () async {
+            final refreshed = RovixBackend.instance.getMyOrders();
+            setState(() => _ordersFuture = refreshed);
+            await refreshed;
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: Text('طلباتي', style: TextStyle(color: gold, fontSize: 23, fontWeight: FontWeight.bold))),
+                  IconButton(
+                    tooltip: 'تحديث الطلبات',
+                    onPressed: () => setState(() => _ordersFuture = RovixBackend.instance.getMyOrders()),
+                    icon: const Icon(Icons.refresh, color: gold),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (orders.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: Text('لا توجد طلبات حتى الآن')),
+                ),
             ...orders.map((order) {
               final status = (order['status'] ?? '').toString();
               final id = (order['id'] ?? '').toString();
@@ -745,7 +776,8 @@ class _RovixHomeState extends State<RovixHome> {
                 ),
               );
             }),
-          ],
+            ],
+          ),
         );
       },
     );
