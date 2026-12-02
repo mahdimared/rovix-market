@@ -1538,13 +1538,16 @@ class _AddProductScreenState extends State<AddProductScreen> {
       String? imageUrl = _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim();
       if (_selectedImage != null) {
         final bytes = await _selectedImage!.readAsBytes();
+        if (bytes.length > 5 * 1024 * 1024) {
+          throw StateError('حجم الصورة أكبر من 5 ميغابايت. اختر صورة أصغر.');
+        }
         final name = _selectedImage!.name;
-        final extension = name.contains('.') ? name.split('.').last : 'jpg';
-        final contentType = switch (extension.toLowerCase()) {
+        final extension = (name.contains('.') ? name.split('.').last : 'jpg').toLowerCase();
+        final contentType = switch (extension) {
+          'jpg' || 'jpeg' => 'image/jpeg',
           'png' => 'image/png',
           'webp' => 'image/webp',
-          'gif' => 'image/gif',
-          _ => 'image/jpeg',
+          _ => throw StateError('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.'),
         };
         imageUrl = await RovixBackend.instance.uploadProductImage(
           bytes: bytes,
