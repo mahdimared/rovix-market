@@ -85,6 +85,34 @@ class RovixBackend {
     }
   }
 
+  Future<void> updateMyProfile({
+    required String fullName,
+    required String phone,
+  }) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('يجب تسجيل الدخول أولاً');
+    }
+    final cleanName = fullName.trim();
+    final cleanPhone = phone.trim();
+    if (cleanName.isEmpty) {
+      throw ArgumentError('الاسم الكامل مطلوب');
+    }
+
+    // Keep editable profile fields in Auth metadata and the public profile row.
+    // The role is deliberately excluded so this screen cannot change account permissions.
+    await client.auth.updateUser(
+      UserAttributes(data: {
+        'full_name': cleanName,
+        'phone': cleanPhone,
+      }),
+    );
+    await client.from('profiles').update({
+      'full_name': cleanName,
+      'phone': cleanPhone.isEmpty ? null : cleanPhone,
+    }).eq('id', user.id);
+  }
+
   Future<void> signOut() => client.auth.signOut();
 
   Future<void> sendPasswordReset(String email) async {
