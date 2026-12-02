@@ -1417,9 +1417,25 @@ class _SellerProductsScreenState extends State<SellerProductsScreen> {
               return Card(
                 color: panel,
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: black,
-                    child: Icon(Icons.inventory_2_outlined, color: gold),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 58,
+                      height: 58,
+                      child: (product['image_url'] ?? '').toString().isEmpty
+                          ? const ColoredBox(
+                              color: black,
+                              child: Icon(Icons.inventory_2_outlined, color: gold),
+                            )
+                          : Image.network(
+                              product['image_url'].toString(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const ColoredBox(
+                                color: black,
+                                child: Icon(Icons.inventory_2_outlined, color: gold),
+                              ),
+                            ),
+                    ),
                   ),
                   title: Text((product['name'] ?? '').toString()),
                   subtitle: Text('${price.toString()} د.ع • المخزون: ${product['stock'] ?? 0}'),
