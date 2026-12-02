@@ -1326,7 +1326,17 @@ class _SellerOrdersScreenState extends State<SellerOrdersScreen> {
               final date = DateTime.tryParse((order['order_created_at'] ?? '').toString());
               final dateText = date == null
                   ? ''
-                  : '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+                  : '${date.toLocal().year}/${date.toLocal().month.toString().padLeft(2, '0')}/${date.toLocal().day.toString().padLeft(2, '0')}';
+              final rawStatus = (order['order_status'] ?? '').toString();
+              final statusLabel = switch (rawStatus) {
+                'pending' => 'بانتظار المعالجة',
+                'confirmed' => 'تم التأكيد',
+                'processing' => 'قيد التجهيز',
+                'shipped' => 'تم الشحن',
+                'delivered' => 'تم التسليم',
+                'cancelled' => 'ملغي',
+                _ => rawStatus.isEmpty ? 'غير محدد' : rawStatus,
+              };
               return Card(
                 color: panel,
                 child: Padding(
@@ -1337,7 +1347,7 @@ class _SellerOrdersScreenState extends State<SellerOrdersScreen> {
                       Text((order['product_name'] ?? 'منتج').toString(), style: const TextStyle(color: cream, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 5),
                       Text('الكمية: ${order['quantity'] ?? 0} • سعر الوحدة: ${price.toString()} د.ع'),
-                      Text('حالة الطلب: ${order['order_status'] ?? 'غير محدد'}'),
+                      Text('حالة الطلب: $statusLabel', style: const TextStyle(color: gold, fontWeight: FontWeight.w600)),
                       if (dateText.isNotEmpty) Text('التاريخ: $dateText', style: const TextStyle(color: Colors.white54, fontSize: 12)),
                       const SizedBox(height: 4),
                       Text('رقم الطلب: ${order['order_id'] ?? ''}', style: const TextStyle(color: Colors.white38, fontSize: 10)),
