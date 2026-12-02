@@ -804,6 +804,7 @@ class _RovixHomeState extends State<RovixHome> {
           icon: const Icon(Icons.logout),
           label: const Text('تسجيل الخروج'),
         ),
+      if (user != null) _tile(Icons.edit_outlined, 'تعديل بيانات الحساب', _editProfile),
       _tile(Icons.receipt_long, 'طلباتي', () => setState(() { tab = 6; _ordersFuture = RovixBackend.instance.getMyOrders(); })),
       _tile(Icons.favorite_border, 'المفضلة', () => setState(() => tab = 2)),
       _tile(Icons.location_on_outlined, 'العناوين', () => _message('سيتم تفعيل العناوين لاحقاً.')),
@@ -815,6 +816,93 @@ class _RovixHomeState extends State<RovixHome> {
         child: Text('التسجيل متاح بالبريد الإلكتروني حالياً. الدفع الإلكتروني ورسائل SMS قيد التطوير.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11)),
       ),
     ]);
+  }
+
+  Future<void> _editProfile() async {
+    final user = RovixBackend.instance.currentUser;
+    if (user == null) {
+      _message('سجّل الدخول أولاً لتعديل بياناتك.');
+      return;
+    }
+    final metadata = user.userMetadata ?? <String, dynamic>{};
+    final nameController = TextEditingController(
+      text: (metadata['full_name'] ?? '').toString(),
+    );
+    final phoneController = TextEditingController(
+      text: (metadata['phone'] ?? '').toString(),
+    );
+    var saving = false;
+    String? error;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          backgroundColor: panel,
+          title: const Text('تعديل بيانات الحساب', style: TextStyle(color: gold)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(labelText: 'الاسم الكامل'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneController,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(error!, style: const TextStyle(color: Colors.redAccent)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: black),
+              onPressed: saving ? null : () async {
+                if (nameController.text.trim().isEmpty) {
+                  refreshDialog(() => error = 'الاسم الكامل مطلوب');
+                  return;
+                }
+                refreshDialog(() { saving = true; error = null; });
+                try {
+                  await RovixBackend.instance.updateMyProfile(
+                    fullName: nameController.text,
+                    phone: phoneController.text,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (e) {
+                  refreshDialog(() {
+                    saving = false;
+                    error = e.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              },
+              child: saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: black))
+                  : const Text('حفظ التغييرات'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
+    phoneController.dispose();
+    if (saved == true && mounted) {
+      setState(() {});
+      _message('تم تحديث بيانات الحساب.');
+    }
   }
 
   Widget _seller() {
