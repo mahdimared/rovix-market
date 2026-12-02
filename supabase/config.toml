@@ -1,0 +1,6 @@
+# Supabase Edge Function configuration.
+[functions.rovix-create-qicard-payment]
+verify_jwt = false
+
+[functions.rovix-qicard-webhook]
+verify_jwt = false
