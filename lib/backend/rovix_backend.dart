@@ -154,6 +154,33 @@ class RovixBackend {
     return result.toString();
   }
 
+  Future<String> createQiCardPayment(String orderId) async {
+    if (currentUser == null) {
+      throw StateError('يجب تسجيل الدخول للدفع');
+    }
+    final response = await client.functions.invoke(
+      'rovix-create-qicard-payment',
+      body: {'order_id': orderId},
+    );
+    if (response.status < 200 || response.status >= 300) {
+      final data = response.data;
+      final message = data is Map
+          ? (data['error'] ?? data['message'] ?? 'تعذر إنشاء رابط الدفع').toString()
+          : 'تعذر إنشاء رابط الدفع';
+      throw StateError(message);
+    }
+    final data = response.data;
+    if (data is! Map || data['payment_url'] is! String) {
+      throw StateError('لم يصل رابط الدفع من QiCard');
+    }
+    final url = (data['payment_url'] as String).trim();
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+      throw StateError('رابط الدفع غير صالح');
+    }
+    return url;
+  }
+
   Future<List<Map<String, dynamic>>> getMyOrders() async {
     if (currentUser == null) {
       throw StateError('يجب تسجيل الدخول لعرض الطلبات');
