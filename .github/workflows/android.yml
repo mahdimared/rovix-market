@@ -1,5 +1,9 @@
 name: Build ROVIX Android APK
 
+concurrency:
+  group: rovix-android-build
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
