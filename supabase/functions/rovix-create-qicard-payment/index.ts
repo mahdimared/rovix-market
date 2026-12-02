@@ -50,17 +50,51 @@ Deno.serve(async (req) => {
   if (!Number.isFinite(amount) || amount <= 0) return json({ error: "Invalid order amount" }, 400);
 
   const requestId = crypto.randomUUID();
-  const txRes = await fetch(`${supabaseUrl}/rest/v1/payment_transactions`, {
-    method: "POST",
-    headers: { ...headers, Prefer: "return=representation" },
-    body: JSON.stringify({
-      order_id: order.id, customer_id: user.id, provider: "qicard",
-      amount, currency: "IQD", status: "pending", provider_payload: { requestId },
-    }),
-  });
-  if (!txRes.ok) {
-    const err = await txRes.text();
-    return json({ error: "Could not create payment record", detail: err.slice(0, 300) }, 409);
+
+  // Reuse a failed/cancelled attempt for this order; never create parallel active payments.
+  const existingRes = await fetch(
+    `${supabaseUrl}/rest/v1/payment_transactions?order_id=eq.${order.id}&select=id,status`,
+    { headers },
+  );
+  if (!existingRes.ok) return json({ error: "Could not inspect previous payment attempts" }, 502);
+  const existingRows = await existingRes.json();
+  if (existingRows.length > 1) return json({ error: "Multiple payment records found; support review required" }, 409);
+
+  if (existingRows.length === 1) {
+    const previous = existingRows[0];
+    if (previous.status !== "failed" && previous.status !== "cancelled") {
+      return json({ error: "A payment attempt is already active or completed", payment_status: previous.status }, 409);
+    }
+    const resetRes = await fetch(
+      `${supabaseUrl}/rest/v1/payment_transactions?id=eq.${previous.id}`,
+      {
+        method: "PATCH",
+        headers: { ...headers, Prefer: "return=minimal" },
+        body: JSON.stringify({
+          provider_payment_id: null,
+          payment_url: null,
+          amount,
+          currency: "IQD",
+          status: "pending",
+          provider_payload: { requestId },
+          updated_at: new Date().toISOString(),
+        }),
+      },
+    );
+    if (!resetRes.ok) return json({ error: "Could not reset previous payment attempt" }, 502);
+  } else {
+    const txRes = await fetch(`${supabaseUrl}/rest/v1/payment_transactions`, {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        order_id: order.id, customer_id: user.id, provider: "qicard",
+        amount, currency: "IQD", status: "pending", provider_payload: { requestId },
+      }),
+    });
+    if (!txRes.ok) {
+      const err = await txRes.text();
+      return json({ error: "Could not create payment record", detail: err.slice(0, 300) }, 409);
+    }
   }
 
   const basic = btoa(`${username}:${password}`);
