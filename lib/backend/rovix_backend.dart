@@ -50,16 +50,8 @@ class RovixBackend {
       email: email.trim(),
       password: password,
     );
-    if (response.user != null) {
-      final metadata = response.user!.userMetadata ?? {};
-      await _saveProfile(
-        response.user!,
-        (metadata['role'] == 'seller') ? 'seller' : 'customer',
-        (metadata['full_name'] ?? '').toString(),
-        (metadata['phone'] ?? '').toString(),
-        metadata['store_name']?.toString(),
-      );
-    }
+    // The auth.users trigger creates the public profile at registration time.
+    // Do not rewrite profile fields or roles from editable user metadata on login.
     return response;
   }
 
