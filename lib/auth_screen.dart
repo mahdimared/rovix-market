@@ -41,6 +41,17 @@ class _RovixAuthScreenState extends State<RovixAuthScreen> {
     super.dispose();
   }
 
+  String _friendlyAuthError(Object error) {
+    final message = error.toString();
+    if (message.contains('invalid_credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق منهما أو استخدم «نسيت كلمة المرور؟».';
+    if (message.contains('email_not_confirmed')) return 'يجب تأكيد بريدك الإلكتروني من رسالة التأكيد قبل تسجيل الدخول.';
+    if (message.contains('user_already_exists')) return 'هذا البريد مسجل مسبقاً. سجّل الدخول أو استخدم «نسيت كلمة المرور؟». ';
+    if (message.contains('weak_password')) return 'كلمة المرور ضعيفة. اختر كلمة مرور أقوى.';
+    if (message.contains('email_address_invalid')) return 'صيغة البريد الإلكتروني غير صحيحة.';
+    if (message.contains('SocketException') || message.contains('Failed host lookup')) return 'تعذر الاتصال بالإنترنت. تحقق من الاتصال ثم حاول مجدداً.';
+    return message.replaceFirst('Exception: ', '').replaceFirst('AuthException: ', '');
+  }
+
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
     if (email.isEmpty || !email.contains('@')) {
@@ -52,7 +63,7 @@ class _RovixAuthScreenState extends State<RovixAuthScreen> {
       await RovixBackend.instance.sendPasswordReset(email);
       if (mounted) setState(() => _notice = 'إذا كان البريد مسجلاً، فسيصلك رابط إعادة تعيين كلمة المرور.');
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) setState(() => _error = _friendlyAuthError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -86,7 +97,7 @@ class _RovixAuthScreenState extends State<RovixAuthScreen> {
         if (mounted) Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) setState(() => _error = _friendlyAuthError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
