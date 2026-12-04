@@ -18,10 +18,10 @@ Deno.serve(async (req) => {
   const username = Deno.env.get("QICARD_USERNAME");
   const password = Deno.env.get("QICARD_PASSWORD");
   const notificationUrl = Deno.env.get("QICARD_NOTIFICATION_URL");
-  const finishUrl = Deno.env.get("QICARD_FINISH_URL");
+  const finishUrl = Deno.env.get("QICARD_FINISH_URL") ?? `${supabaseUrl}/functions/v1/rovix-qicard-finish`;
   const apiBase = Deno.env.get("QICARD_API_BASE") ?? "https://uat-sandbox-3ds-api.qi.iq/api/v1";
 
-  if (!terminalId || !username || !password || !notificationUrl || !finishUrl) {
+  if (!terminalId || !username || !password || !notificationUrl) {
     return json({ error: "QiCard server credentials and callback URLs are not configured" }, 503);
   }
 
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         requestId, amount, currency: "IQD", locale: "ar_IQ",
-        finishPaymentUrl: finishUrl, notificationUrl, appChannel: false,
+        finishPaymentUrl: finishUrl, notificationUrl, appChannel: true,
       }),
     });
   } catch {
